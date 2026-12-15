@@ -1,6 +1,8 @@
-# Testprotokol · 0.1
+# Testprotokol · 0.1.1
 
 ## Udført i udviklingsmiljøet
+
+Den særskilte test `node tests/live-preview.cjs` bruger Chrome og Playwright. Den ændrer farve på et syntetisk kamera og aflæser pixels i det synlige billede. Den simulerer gentagne tidsstempler, manglende billedkald, pause og en blokeret videotid. Den kontrollerer også tapevalg, kalibrering, replay, genstart med 30 FPS og oprydning. Det efterligner fejltilstandene i browseren. Testen kræver stadig opfølgning på en rigtig iPhone både fra hjemmeskærmen og i Safari.
 
 15. december 2026 på Windows med Node 24 og Chrome i automatiseret tilstand.
 

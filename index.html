@@ -37,8 +37,8 @@
     <div class="stack">
       <div class="card viewer">
         <div id="stage">
-          <video id="video" playsinline muted preload="auto"></video>
           <div id="frame">
+            <video id="video" playsinline webkit-playsinline muted preload="auto" disablepictureinpicture aria-label="Live camera preview"></video>
             <canvas id="feed" width="1280" height="800"></canvas>
             <canvas id="ink" width="1280" height="800" aria-label="Camera preview with club tracking and calibration points"></canvas>
           </div>
@@ -152,7 +152,7 @@
   </div>
   <div class="columns"><div class="stack" id="rows"></div><aside class="card pad" id="statistics"></aside></div>
 </section>
-<footer>FairwayLab <span>0.1</span> <b>·</b> Processed on your device</footer>
+<footer>FairwayLab <span>0.1.1</span> <b>·</b> Processed on your device</footer>
 </main>
 <dialog id="config">
   <form method="dialog" id="configForm">
@@ -170,7 +170,10 @@
       <p>The browser selects a supported frame rate and resolution. Compare 1280 and 640 in good light. Changing the capture format restarts the camera.</p>
     </div>
     <div id="tracking" hidden>
+      <button id="turfPreset" type="button" class="wide">Yellow Tape on Turf</button>
+      <p>Use this preset for a single yellow marker on green turf. It allows for motion blur and excludes the floor. Calibrate the flat part of the mat first. Sample Tape replaces the preset colors.</p>
       <label class="check"><input id="trackingOn" type="checkbox"> Track tape</label>
+      <label class="check"><input id="matOnly" type="checkbox"> Track only inside the calibrated mat</label>
       <label>Tape Type<select id="tapeMode"><option value="color">Colored Tape</option><option value="black">Black Tape</option></select></label>
       <p id="tapeHelp"></p>
       <div class="fields" id="colorFields">

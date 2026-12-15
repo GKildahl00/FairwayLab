@@ -5,7 +5,7 @@ export function track(blobs,cal,options,t){
   if(!blobs.length) return null
   let p=blobs[0], face=null, score=p.score,markers=[p]
   if(options.pair){
-    if(blobs.length!==2||!cal) return null
+    if(blobs.length!==2||!cal||blobs.some(b=>b.clipped)) return null
     const [a,b]=blobs.map(cal.world), spacing=options.spacing/1000
     const error=Math.abs(distance(a,b)/spacing-1)
     if(error>.25) return null
@@ -18,5 +18,5 @@ export function track(blobs,cal,options,t){
   }else if(blobs[1]?.area>=p.area*.55) return null
   const xy=cal?.world(p)
   if(xy && !(Math.hypot(xy.x,xy.y)<4)) return null
-  return {t,p:{x:p.x,y:p.y},...xy,face,score,markers}
+  return {t,p:{x:p.x,y:p.y},...xy,face,score,markers,clipped:!!p.clipped}
 }

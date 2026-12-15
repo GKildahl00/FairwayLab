@@ -1,6 +1,7 @@
 import {icons} from './icons.js'
 import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor,signedAngle,lateral,setupValidation} from './ui.js'
 import {cameraUI} from './camera-ui.js'
+import {yellowOnTurf} from './vision.js'
 import {clubs} from './clubs.js'
 import {shot} from './game.js'
 import {defaults,load,save,importShots,json} from './storage.js'
@@ -71,14 +72,22 @@ function tapeControls(){
     'Try yellow or sand-colored tape. Use Sample Tape in Camera Lab to match it to your lighting. Enable Require motion if the floor is a similar color.'
 }
 $('tapeMode').onchange=tapeControls
-function settings(section){
-  for(const k of configIds){
+function fillSettings(values){
+  for(const [k,value] of Object.entries(values)){
+    if(!configIds.includes(k))continue
     const input=inputFor(k)
     input.setCustomValidity('')
-    if(input.type==='checkbox')input.checked=options[k]
-    else input.value=options[k]
+    if(input.type==='checkbox')input.checked=value
+    else input.value=value
   }
-  tapeControls();panel(section);$('config').showModal()
+  tapeControls()
+}
+$('turfPreset').onclick=()=>{
+  fillSettings(yellowOnTurf)
+  $('tapeHelp').textContent='Yellow Tape on Turf selected. Save Settings, then check the marker box on the calibrated mat.'
+}
+function settings(section){
+  fillSettings(options);panel(section);$('config').showModal()
 }
 $('settings').onclick=()=>settings('general')
 $('tune').onclick=()=>settings('capture')
@@ -106,9 +115,9 @@ $('configForm').onsubmit=e=>{
 function saveRows(){
   if(!save('shots',rows))say('Shots are only in memory. Export your shot history before closing the app.')
 }
-function register({ms,path,face,confidence=null},source){
+function register({ms,path,face,confidence=null,limited=false},source){
   const {physical,virtual,hand}=options
-  const run=shot({date:Date.now(),physical,virtual,hand,ms,path,face,source,confidence})
+  const run=shot({date:Date.now(),physical,virtual,hand,ms,path,face,source,confidence,limited})
   last[source]=run
   rows.unshift(run.record)
   if(rows.length>2000){
@@ -123,7 +132,8 @@ function detailed(r){
   const provenance=manual?'Manual swing data.':'Club Speed and Club Path are 2D estimates from the tape.'
   const faceNote=r.faceAssumed?' Face Angle is unknown. The model assumes a face square to the path.':
     manual?'':' Face Angle is an experimental estimate.'
-  return data({'Carry':m(r.carry),'Total':m(r.total),'Side':lateral(r.offline),'Apex Height':m(r.apex),
+  return (r.limited?'<p class="warn">Limited tracking data. Treat speed and path as rough estimates.</p>':'')+
+    data({'Carry':m(r.carry),'Total':m(r.total),'Side':lateral(r.offline),'Apex Height':m(r.apex),
     'Club Speed':speed(r.ms),'Virtual Club Speed':speed(r.clubSpeed),'Ball Speed':speed(r.ballSpeed),'Smash Factor':fmt(r.smash,2),
     'Club Path':signedAngle(r.path),'Face Angle':signedAngle(r.face),'Face to Path':r.faceAssumed?'–':signedAngle(r.faceToPath),
     'Spin Rate':fmt(r.spin,0,' rpm')})+

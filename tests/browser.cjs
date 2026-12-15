@@ -165,7 +165,15 @@ const url=process.env.FAIRWAYLAB_URL||'https://fairwaylab.test/FairwayLab/'
     await click('[data-tab=range]');await click('[data-mode=camera]')
     for(let n=1;n<=2;n++){
       await p.evaluate(()=>{window.swingStart=performance.now()})
-      await p.waitForFunction(n=>JSON.parse(localStorage.getItem('fairwaylab.v1.shots')).filter(r=>r.source==='camera').length>=n,n)
+      try{
+        await p.waitForFunction(n=>JSON.parse(localStorage.getItem('fairwaylab.v1.shots')).filter(r=>r.source==='camera').length>=n,n)
+      }catch(error){
+        const diagnostics=await p.evaluate(()=>Object.fromEntries(
+          ['eventSource','eventData','phase','timing','actual','interval','drops','cost','notice']
+            .map(id=>[id,document.getElementById(id).textContent])))
+        console.error('Camera swing',n,diagnostics)
+        throw error
+      }
       assert.match(await content('#results'),/Carry/)
       await p.waitForTimeout(1700)
     }

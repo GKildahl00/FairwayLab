@@ -1,3 +1,26 @@
+import {cross} from './calibration.js'
+
+// Fast yellow tape blends with dark green turf. Use a wider hue range only
+// inside a calibrated mat, where the surrounding floor cannot match it.
+export const yellowOnTurf={tracking:true,tapeMode:'color',color:65,tolerance:42,
+  saturation:22,minBrightness:23,minArea:6,matOnly:true,motion:false,pair:false}
+
+// Cache the convex quadrilateral in analysis pixels. Keep a small margin
+// inside the four taps so a few pixels of floor cannot dominate the track.
+function matMask(points,w,h){
+  const mask=new Uint8Array(w*h),corners=points.slice(0,4)
+  const center=key=>corners.reduce((sum,p)=>sum+p[key],0)/4
+  const cx=center('x'),cy=center('y')
+  const quad=corners.map(p=>({x:(p.x*.98+cx*.02)*w,y:(p.y*.98+cy*.02)*h}))
+  const left=Math.max(0,Math.floor(Math.min(...quad.map(p=>p.x))))
+  const right=Math.min(w,Math.ceil(Math.max(...quad.map(p=>p.x))))
+  for(let y=0;y<h;y++)for(let x=left;x<right;x++){
+    const p={x:x+.5,y:y+.5}
+    if(quad.every((a,i)=>cross(a,quad[(i+1)%4],p)>=0))mask[y*w+x]=1
+  }
+  return mask
+}
+
 // HSV hue is circular. Skip weakly saturated pixels before converting.
 export function hue(r,g,b){
   const high=Math.max(r,g,b), d=high-Math.min(r,g,b)
@@ -33,19 +56,24 @@ export function sampleTape(frame,x,y){
 
 export class Vision {
   reset(){ this.previous=null }
-  detect(frame,{color,tolerance,saturation,minArea,motion,tracking,tapeMode,minBrightness,blackLimit}){
+  detect(frame,{color,tolerance,saturation,minArea,motion,tracking,tapeMode,minBrightness,blackLimit,matOnly},cal){
     const {data,width:w,height:h}=frame, size=w*h
-    if(!tracking){ this.reset();return [] }
-    if(this.mask?.length!==size){
+    if(!tracking||(matOnly&&!cal)){ this.reset();return [] }
+    if(this.mask?.length!==size||this.width!==w){
+      this.width=w;this.region=null
       this.mask=new Uint8Array(size)
       this.queue=new Int32Array(size)
       this.reset()
     }
+    if(matOnly&&this.region?.points!==cal.points)
+      this.region={points:cal.points,mask:matMask(cal.points,w,h)}
+    const roi=matOnly?this.region.mask:null
     const mask=this.mask, q=this.queue, prev=this.previous
     const black=tapeMode==='black',low=minBrightness*255/100,high=blackLimit*255/100
     // Black tape on dark grass changes fewer RGB levels than a bright marker.
     const motionThreshold=black?28:65
     for(let i=0,j=0;i<size;i++,j+=4){
+      if(roi&&!roi[i])continue
       const r=data[j],g=data[j+1],b=data[j+2], hi=Math.max(r,g,b)
       if(black){
         if(hi>high||!neutral(hi,hi-Math.min(r,g,b)))continue
@@ -63,7 +91,11 @@ export class Vision {
       if(!mask[i]) continue
       let head=0,n=1,x0=w,x1=0,y0=h,y1=0,sx=0,sy=0,moved=+(mask[i]===2)
       q[0]=i;mask[i]=0
-      function add(j){if(mask[j]){moved+=+(mask[j]===2);mask[j]=0;q[n++]=j}}
+      let clipped=false
+      function add(j){
+        if(roi&&!roi[j])clipped=true
+        if(mask[j]){moved+=+(mask[j]===2);mask[j]=0;q[n++]=j}
+      }
       while(head<n){
         const p=q[head++],x=p%w,y=(p/w)|0
         sx+=x; sy+=y
@@ -77,7 +109,7 @@ export class Vision {
       const fill=n/((x1-x0+1)*(y1-y0+1))
       if(fill<.15) continue
       const score=Math.min(1,n/(minArea*3))*.45+fill*.55
-      blobs.push({x:(sx/n+.5)/w,y:(sy/n+.5)/h,area:n,score,
+      blobs.push({x:(sx/n+.5)/w,y:(sy/n+.5)/h,area:n,score,clipped,
         box:[x0/w,y0/h,(x1-x0+1)/w,(y1-y0+1)/h]})
     }
     return blobs.sort((a,b)=>b.score*b.area-a.score*a.area).slice(0,24)

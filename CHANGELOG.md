@@ -1,5 +1,12 @@
 # Ændringer
 
+## 0.1.1 · Livekamera
+
+- Kameraet vises direkte i videoelementet. Markører og sporing tegnes ovenpå. Frysning, billeder og replay har fortsat deres egne lærreder.
+- Ved manglende eller gentagne billedtider kan markøren stadig spores. Slagregistrering afventer gyldige tidsstempler.
+- Ved stop i kameraets afspilning prøver appen at genoptage afspilningen. Hvis kameraet fortsat står stille, prøves en enkelt ny forbindelse med 640 pixels og 30 FPS som ønsker.
+- Opdateret offlinecache og browsertest af det synlige kamerabillede. Installation på fysisk iPhone er endnu ikke verificeret.
+
 ## Seneste ændringer · 15. december 2026
 
 - Engelsk app, menuer, kameraguide, målefelter, fejlbeskeder og PWA. Meter og km/h er standard. Tidligere valg af mph bevares.

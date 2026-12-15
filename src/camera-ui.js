@@ -9,10 +9,12 @@ import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor,signedAngle,lat
 
 export function cameraUI(options,onShot,onChange){
   const lab=new Lab(),video=$('video'),stage=$('stage')
+  const frameBox=$('frame')
   const g=$('feed').getContext('2d',{alpha:false}),ink=$('ink').getContext('2d')
   const analysis=document.createElement('canvas'),cv=analysis.getContext('2d',{willReadFrequently:true})
   const copy=document.createElement('canvas'),cp=copy.getContext('2d')
   let source='idle',cal=null,calData=null,info={},stopLoop,objectURL,token=0,opening=false
+  let startupTimer,compatibility=false
   let pick='',points=[],playing=false,replay=null,lastUI=0,ended=false,remembered=false,check=null
   const demoOptions={...defaults,zone:7.5}
   const opts=()=>source==='demo'?demoOptions:options
@@ -21,8 +23,8 @@ export function cameraUI(options,onShot,onChange){
   function fit(){
     const ratio=g.canvas.width/g.canvas.height
     const box=stage.getBoundingClientRect()
-    $('frame').style.width=Math.min(box.width,box.height*ratio)+'px'
-    $('frame').style.aspectRatio=String(ratio)
+    frameBox.style.width=Math.min(box.width,box.height*ratio)+'px'
+    frameBox.style.aspectRatio=String(ratio)
   }
   new ResizeObserver(fit).observe(stage)
   function size(w,h){
@@ -39,6 +41,7 @@ export function cameraUI(options,onShot,onChange){
     if(pick||replay)return 'Analysis Paused'
     if(source==='idle')return 'Start the camera in Camera Lab'
     if(source==='demo')return 'Simulated Demo'
+    if(source==='camera'&&info.timing!=='mediaTime')return 'Preview Only · No Frame Timing'
     if(!cal)return 'Calibration Required'
     if(source==='file'&&!+$('slow').value)return 'Set Video Timing'
     if(info.timing!=='mediaTime')return 'Frame Timing Unavailable'
@@ -49,6 +52,7 @@ export function cameraUI(options,onShot,onChange){
   function controls(){
     const idle=source==='idle',demo=source==='demo',active=!idle&&!demo
     $('source').textContent=sources[source]
+    frameBox.classList.toggle('live-preview',source==='camera'&&!pick&&!replay)
     $('source').classList.toggle('live',source==='camera')
     $('start').querySelector('span').textContent=active?(source==='file'?'Close Video':'Stop Camera'):'Start Camera'
     $('start').classList.toggle('stop',active)
@@ -71,9 +75,10 @@ export function cameraUI(options,onShot,onChange){
     $('calStatus').classList.toggle('good',!!cal)
     const black=opts().tapeMode==='black'
     const label=black?'Black':opts().color+'°'
-    $('colorName').textContent=opts().tracking?label+(opts().pair?' · 2 markers':''):'Off'
+    $('colorName').textContent=opts().tracking?label+(opts().pair?' · 2 markers':'')+(opts().matOnly?' · Mat only':''):'Off'
     $('swatch').style.background=black?'#090909':'hsl('+opts().color+' 75% 62%)'
-    $('request').textContent=(source==='camera'||idle?options.fps:'–')+' / '+fmt(info.fps,0)+' FPS'
+    const requested=compatibility?30:options.fps
+    $('request').textContent=(source==='camera'||idle?requested:'–')+' / '+fmt(info.fps,0)+' FPS'
     $('pixels').textContent=$('format').textContent||'–'
     $('cap').textContent=fmt(info.max,0,' FPS')
     $('timing').textContent=info.timing||'–'
@@ -84,13 +89,14 @@ export function cameraUI(options,onShot,onChange){
   }
   function readouts(item){
     const m=lab.metrics.read(),demo=source==='demo'
-    $('actual').textContent=demo?'–':fmt(m.actual)
+    const timed=!demo&&info.timing==='mediaTime'
+    $('actual').textContent=timed?fmt(m.actual):'–'
     $('processing').textContent=demo?'–':fmt(m.processing)
-    $('interval').textContent=demo?'–':fmt(m.interval,1,' ms')
+    $('interval').textContent=timed?fmt(m.interval,1,' ms'):'–'
     const rate=source==='file'?+$('slow').value:1
     const stride=m.p95*3.5/rate
-    $('stride').textContent=demo||!m.p95||!rate?'–':fmt(stride,0,' cm')
-    $('stride').classList.toggle('warn',!demo&&!!rate&&stride>52)
+    $('stride').textContent=!timed||!m.p95||!rate?'–':fmt(stride,0,' cm')
+    $('stride').classList.toggle('warn',timed&&!!rate&&stride>52)
     $('cost').textContent=fmt(m.cost,1,' ms')
     $('lag').textContent=fmt(m.lag,1,' ms')
     $('drops').textContent=fmt(m.missed,0)+' / '+fmt(m.dropped,0)
@@ -110,7 +116,10 @@ export function cameraUI(options,onShot,onChange){
       $('eventData').innerHTML='<p class="warn">'+event.reason+'. '+event.count+(event.count===1?' tracking point.':' tracking points.')+'</p>'
       tone(options,210);return
     }
-    $('eventData').innerHTML=data({'Club Speed':fmt(event.ms*speedFactor(options.unit),1,' '+options.unit),
+    const warning=event.limited?'<p class="warn">Limited tracking data. '+(event.clipped?
+      'A marker was partly outside the calibrated mat.':'Only four tracking points were available.')+
+      ' Treat speed and path as rough estimates.</p>':''
+    $('eventData').innerHTML=warning+data({'Club Speed':fmt(event.ms*speedFactor(options.unit),1,' '+options.unit),
       'Club Path':signedAngle(event.path),'Face Angle':signedAngle(event.face),'Face to Path':signedAngle(event.faceToPath),
       'Tracking Confidence':event.confidence+'%','Marker Offset':lateral(event.offset*100,'cm'),'Tracking Points':event.count})+
       '<p>'+(source==='demo'?'Simulated frames. Demo swings are not saved.':
@@ -129,6 +138,7 @@ export function cameraUI(options,onShot,onChange){
   }
   function clear(){
     token++;opening=false;stopLoop?.();stopLoop=null
+    clearTimeout(startupTimer);compatibility=false;video.autoplay=false
     if(video.srcObject)for(const track of video.srcObject.getTracks()){track.onended=null;track.stop()}
     video.pause();video.srcObject=null;video.removeAttribute('src');video.load()
     if(objectURL)URL.revokeObjectURL(objectURL)
@@ -142,19 +152,28 @@ export function cameraUI(options,onShot,onChange){
     if(pick||replay||source==='idle')return
     const start=performance.now(),demo=source==='demo'
     if(!demo){
+      if(!video.videoWidth||!video.videoHeight)return
       if(video.videoWidth!==info.width||video.videoHeight!==info.height){
         info=diagnostics(video);size(info.width,info.height);cal=calData=check=null;reset()
         notice('The frame size changed. Calibrate again.')
       }
-      g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
+      const timing=stamp.approximate?'Approximate':'mediaTime'
+      if(info.timing!==timing){
+        info.timing=timing
+        // Never fit a swing across different clocks.
+        reset()
+      }
+      if(source==='file')g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
     }
-    cv.drawImage(g.canvas,0,0,analysis.width,analysis.height)
+    // Sample the live video at analysis resolution without repainting the preview.
+    cv.drawImage(source==='camera'?video:g.canvas,0,0,analysis.width,analysis.height)
     const frame=cv.getImageData(0,0,analysis.width,analysis.height)
     const t=stamp.media/(source==='file'?+$('slow').value||1:1)
     const previous=lab.swing.state
     const timed=demo||(info.timing==='mediaTime'&&(source!=='file'||+$('slow').value>0))
     const item=lab.process(frame,stamp,opts(),cal,t,start,timed)
-    overlay(ink,item,cal,null,opts().zone)
+    // Keep measuring on Driving Range without drawing a second, invisible view.
+    if(!$('camera').hidden)overlay(ink,item,cal,null,opts().zone)
     if(lab.buffer.length===1)controls()
     if(item.state!==previous&&item.state==='Follow-Through')tone(options,720)
     if(item.state!==previous&&item.state==='Ready')tone(options,540)
@@ -184,35 +203,58 @@ export function cameraUI(options,onShot,onChange){
       NotSupportedError:'Unsupported video format. Try an H.264 MP4 file.'})[e.name]||
       (e.constructor===Error?e.message:'Could not start the camera or video. Try again or choose a different source.'))
   }
-  async function begin(file){
-    clear();opening=true;const run=token
+  async function begin(file,safeMode=false){
+    clear();opening=true;compatibility=safeMode;const run=token
+    function stalled(){
+      if(run!==token||document.hidden||pick||replay)return
+      if(!safeMode){begin(null,true);return}
+      clear()
+      say('No new camera frames arrived. Close FairwayLab and open the same page directly in Safari, then tap Start Camera.')
+    }
     if(options.sound)enableSound()
-    notice(file?'Opening video…':'Waiting for camera access…')
+    notice(file?'Opening video…':safeMode?'Camera stalled. Retrying at 30 FPS…':'Waiting for camera access…')
     $('start').querySelector('span').textContent='Cancel'
     try{
+      video.muted=true;video.defaultMuted=true;video.playsInline=true
       if(file){
         objectURL=URL.createObjectURL(file)
         $('slow').value='0'
         video.src=objectURL
         video.playbackRate=+$('rate').value
       }else{
-        const stream=await getCamera(options)
-        if(token!==run){stream.getTracks().forEach(t=>t.stop());return}
+        const stream=await getCamera(safeMode?{fps:30,resolution:640}:options)
+        if(token!==run||document.hidden){
+          stream.getTracks().forEach(t=>t.stop())
+          if(token===run)clear()
+          return
+        }
+        video.autoplay=true
+        frameBox.classList.add('live-preview')
+        ink.clearRect(0,0,ink.canvas.width,ink.canvas.height)
         video.srcObject=stream
-        stream.getVideoTracks()[0].onended=()=>{clear();notice('Camera disconnected. Start the camera again.')}
+        const track=stream.getVideoTracks()[0]
+        track.onended=()=>{clear();notice('Camera disconnected. Start the camera again.')}
+        startupTimer=setTimeout(stalled,5000)
       }
       await video.play()
       if(token!==run)return
+      clearTimeout(startupTimer)
+      // Playback was explicitly started. Keep it running when switching to Driving Range.
+      video.autoplay=false
       opening=false;source=file?'file':'camera'
       $('eventData').innerHTML='<p>After calibration, swing through the impact zone.</p>'
       info=diagnostics(video)
-      size(info.width,info.height);controls()
-      stopLoop=observe(video,tick)
+      if(info.width&&info.height)size(info.width,info.height)
+      controls()
+      stopLoop=observe(video,tick,stalled)
       if(file){
         video.pause();video.currentTime=0
         g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
       }
-      notice((info.facing==='user'?'Your browser selected the front camera. ':'')+'Start with yellow or sand-colored tape on the clubhead. Select Sample Tape, tap the marker, then calibrate the mat.')
+      notice((safeMode?'Camera restarted with a 30 FPS request. Check calibration. ':'')+
+        (info.facing==='user'?'Your browser selected the front camera. ':'')+
+        (options.matOnly?'Calibrate the mat to start tracking. Keep the marker inside the rectangle around impact.':
+          'For yellow tape on green turf, use Settings → Tracking → Yellow Tape on Turf. For other tape, select Sample Tape. Then calibrate the mat.'))
     }catch(e){if(token===run)fail(e)}
   }
   $('start').onclick=()=>source==='camera'||source==='file'||opening?clear():begin()
@@ -227,7 +269,7 @@ export function cameraUI(options,onShot,onChange){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('big');fit()}})
   window.addEventListener('pagehide',clear)
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden&&source==='camera'){clear();notice('The camera stopped when the app went into the background.')}
+    if(document.hidden&&(source==='camera'||(opening&&video.srcObject))){clear();notice('The camera stopped when the app went into the background.')}
   })
   video.onplay=()=>{ended=false;$('play').textContent='Pause'}
   video.onpause=()=>{$('play').textContent='Play';onChange(status())}
@@ -245,6 +287,11 @@ export function cameraUI(options,onShot,onChange){
   function freeze(){
     playing=source==='file'&&!video.paused
     if(playing)video.pause()
+    // Only the explicit still-image tools should cover the native preview.
+    if(source==='camera'){
+      g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
+      frameBox.classList.remove('live-preview')
+    }
     copy.width=g.canvas.width;copy.height=g.canvas.height;cp.drawImage(g.canvas,0,0)
   }
   function unfreeze(){
@@ -256,6 +303,7 @@ export function cameraUI(options,onShot,onChange){
     readouts(lab.last)
   }
   function openPick(mode){
+    if(opening||source==='camera'&&video.readyState<2){notice('Wait for a live camera frame before marking points.');return}
     if(source==='idle'){say('Start the camera or open a video first. The demo has its own calibration.');return}
     freeze();pick=mode;points=[]
     if(mode==='cal'){
@@ -358,7 +406,9 @@ export function cameraUI(options,onShot,onChange){
     const image=document.createElement('canvas')
     image.width=g.canvas.width;image.height=g.canvas.height
     const context=image.getContext('2d')
-    context.drawImage(g.canvas,0,0);context.drawImage(ink.canvas,0,0)
+    const live=source==='camera'&&!replay&&!pick
+    context.drawImage(live?video:g.canvas,0,0,image.width,image.height)
+    context.drawImage(ink.canvas,0,0)
     image.toBlob(blob=>blob?download(blob,'FairwayLab-'+source+'-'+Date.now()+'.png'):say('Could not save this frame.'))
   }
   $('exportLab').onclick=()=>json({schema:'fairwaylab-lab-v1',source,options:opts(),info,

@@ -1,6 +1,11 @@
 // Fit x(t), y(t) over a short window around an observed forward crossing.
 export function analyse(points,impact,zone){
-  const pts=points.filter(p=>Math.abs(p.t-impact)<=100 && Math.abs(p.x)<.85)
+  let pts=points.filter(p=>Math.abs(p.t-impact)<=100 && Math.abs(p.x)<.85)
+  // A marker partly outside the calibrated mat has a biased centroid.
+  // Prefer complete observations, preserving the two-per-side requirement.
+  const complete=pts.filter(p=>!p.clipped)
+  if(complete.filter(p=>p.t<=impact).length>=2&&complete.filter(p=>p.t>=impact).length>=2)
+    pts=complete
   const fail=reason=>({valid:false,reason,count:pts.length})
   if(pts.length<4||pts.filter(p=>p.t<=impact).length<2||pts.filter(p=>p.t>=impact).length<2)
     return fail('Too few tracking points before or after impact')
@@ -30,10 +35,12 @@ export function analyse(points,impact,zone){
   const offset=my-mx*vy/vx
   if(Math.abs(offset)>zone) return fail('Clubhead missed the impact zone')
   if(error>Math.min(.035,span*.09)) return fail('Tracking points vary too much near impact')
-  const confidence=Math.round(100*(.45*avg(p=>p.score)+.25*Math.min(near.length/7,1)+.3*(1-error/.04)))
+  const clipped=near.filter(p=>p.clipped).length
+  if(clipped>1)return fail('Too many partial markers at the mat edges')
+  const confidence=Math.round(100*(.45*avg(p=>p.score)+.25*Math.min(near.length/7,1)+.3*(1-error/.04)))-clipped*10
   if(confidence<65) return fail('Low tracking confidence')
   const face=before.face!=null&&after.face!=null&&Math.abs(before.face-after.face)<20 ?
     before.face+(after.face-before.face)*(-before.x)/(after.x-before.x):null
-  return {valid:true,ms,path,face,offset,confidence,impact,error,count:near.length,
+  return {valid:true,ms,path,face,offset,confidence,impact,error,clipped,count:near.length,limited:!!clipped||near.length===4,
     faceToPath:face==null?null:face-path}
 }

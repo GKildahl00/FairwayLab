@@ -16,7 +16,7 @@ export class Lab{
   }
   process(frame,stamp,options,cal,t,start,timed=true){
     if(this.last && (t<=this.last.t||t-this.last.t>500))this.reset()
-    const blobs=this.vision.detect(frame,options)
+    const blobs=this.vision.detect(frame,options,cal)
     const point=track(blobs,cal,options,t)
     if(point)this.trail.push({t,...point.p})
     this.trail=this.trail.filter(p=>t-p.t<320)

@@ -1,4 +1,4 @@
-# FairwayLab · 0.1
+# FairwayLab · 0.1.1
 
 FairwayLab er en lokal PWA med engelsk brugerflade og metriske standardenheder til forsøg med et fysisk golfjern og en virtuel golfbag. Første beslutning er, hvor mange brugbare billeder af tapen din telefon leverer omkring en virtuel bold. Det kan kun en test med din opstilling afgøre.
 
@@ -46,6 +46,14 @@ En dobbeltklikket HTML-fil er uegnet til ES-moduler og service workers. Telefone
 5. **Driving Range → Camera** viser boldflugten for nye godkendte kameraregistreringer. Hold appen i forgrunden. Kameraet fortsætter også på andre faner, indtil du trykker **Stop Camera**. Kameraet frigives, når appen går i baggrunden. Hold skærmen vågen under forsøget.
 6. **Driving Range → Simulation** kan bruges uden kamera. Indtast fysisk fart, køllebane og slagflade. Prøv fx 120 km/t, +3° og +1°. Skift virtuel kølle og sammenlign. Bagfra, fra siden og ovenfra bruger samme beregnede bane.
 7. **Shot History** har separate visninger for kamera, importerede videoer og manuelle simulationer. Eksportér alle slag som JSON. Ved import sammenflettes unikke tidspunkter og boldflugten genberegnes med den installerede model.
+
+## Livekamera på iPhone
+
+Vælg **Start Camera** og bevæg en hånd foran kameraet. Du skal se bevægelsen før kalibrering. **Sample Tape**, **Calibrate**, **Check Distance** og **Replay** fastholder med vilje et billede. Afslut med **Save**, **Cancel** eller **Close**, afhængigt af værktøjet.
+
+Hvis der står **Preview Only · No Frame Timing**, kan du fortsat se livevideo og følge tapen. Hastighed og slagregistrering er sat på pause, indtil telefonen igen leverer brugbare tidsstempler. Hvis afspilningen går helt i stå, prøver appen én gang at genstarte med en lavere opløsning og et ønske om 30 FPS. Kontrollér kalibreringen efter en genstart.
+
+Hvis kameraet stadig fryser fra hjemmeskærmen, så luk appen helt og afprøv samme URL direkte i Safari. Kontrollér versionsnummeret nederst på siden. Hvis der stadig står 0.1 efter udgivelse, så åbn appen med internetforbindelse, luk alle åbne FairwayLab-vinduer og start igen. Den nye version viser 0.1.1.
 
 ## Sådan læses slagdata
 
