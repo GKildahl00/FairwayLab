@@ -3,11 +3,11 @@ import {analyse} from './analysis.js'
 export class Swing {
   constructor(){this.reset()}
   reset(){
-    this.state='Klar';this.points=[];this.impact=null;this.until=-Infinity
+    this.state='Ready';this.points=[];this.impact=null;this.until=-Infinity
   }
   finish(t,zone){
     const event=analyse(this.points,this.impact,zone)
-    this.state=event.valid?'Registreret':'Afvist'
+    this.state=event.valid?'Swing Detected':'Rejected'
     this.until=t+1050;this.impact=null;this.points=[]
     return event
   }
@@ -24,17 +24,17 @@ export class Swing {
       return
     }
     if(last&&p.x<last.x-.005){
-      this.state='Tilbagesving';this.points=[]
+      this.state='Backswing';this.points=[]
     }else if(last&&p.x>last.x+.0003*(t-last.t)){
       if(last.x<=0&&p.x>0&&this.points.some(pt=>pt.x<-.035)){
         const ratio=-last.x/(p.x-last.x)
         const offset=last.y+ratio*(p.y-last.y)
         if(Math.abs(offset)<=zone && (p.x-last.x)*1000/(t-last.t)>.55){
           this.impact=last.t+ratio*(t-last.t)
-          this.state='Gennemsving'
-        }else this.state='Uden for zone'
-      }else if(p.x<0) this.state='Nedsving'
-    }else if(Math.hypot(p.x,p.y)<zone) this.state='Ved bolden'
+          this.state='Follow-Through'
+        }else this.state='Outside Impact Zone'
+      }else if(p.x<0) this.state='Downswing'
+    }else if(Math.hypot(p.x,p.y)<zone) this.state='Address'
     this.points.push(p)
     this.points=this.points.filter(q=>t-q.t<=250)
   }

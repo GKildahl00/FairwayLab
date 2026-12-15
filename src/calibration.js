@@ -12,7 +12,7 @@ export function homography(from,to) {
     for(let i=k+1;i<8;i++) if(Math.abs(m[i][k])>Math.abs(m[pivot][k])) pivot=i
     ;[m[k],m[pivot]]=[m[pivot],m[k]]
     const d=m[k][k]
-    if(Math.abs(d)<1e-10) throw Error('Punkterne ligger for tæt. Vælg fire tydelige hjørner.')
+    if(Math.abs(d)<1e-10) throw Error('The points are too close. Choose four distinct corners.')
     m[k]=m[k].map(n=>n/d)
     for(let i=0;i<8;i++) if(i!==k){
       const f=m[i][k]
@@ -25,19 +25,19 @@ export function homography(from,to) {
 
 export function calibrate({points,width,height}) {
   if(points.length!==6 || !points.every(p=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)
-      || !(width>=0.1&&height>=0.1&&width<=5&&height<=5)) throw Error('Angiv seks punkter og mål mellem 10 og 500 cm.')
+      || !(width>=0.1&&height>=0.1&&width<=5&&height<=5)) throw Error('Mark six points and enter dimensions between 10 and 500 cm.')
   const corners=points.slice(0,4)
   for(let i=0;i<4;i++){
     const a=corners[i], b=corners[(i+1)%4]
     if(cross(a,b,corners[(i+2)%4])<0.003 || distance(a,b)<0.04)
-      throw Error('Markér hjørnerne med uret. Brug et større rektangel, hvis punkterne ligger tæt.')
-    if(cross(a,b,points[4])<0) throw Error('Bolden skal være inde i rektanglet.')
+      throw Error('Mark the corners clockwise. Use a larger rectangle if the points are too close.')
+    if(cross(a,b,points[4])<0) throw Error('Place the virtual ball inside the rectangle.')
   }
   const rect=[{x:0,y:0},{x:width,y:0},{x:width,y:height},{x:0,y:height}]
   const plane=homography(corners,rect), pixel=homography(rect,corners)
   const origin=plane(points[4]), aim=plane(points[5]), d=distance(origin,aim)
   if(!(d>=0.08 && d<6) || distance(points[4],points[5])<0.05)
-    throw Error('Vælg et målpunkt længere fra bolden, mindst 8 cm.')
+    throw Error('Choose a point farther along the target line, at least 8 cm from the ball.')
   const ux=(aim.x-origin.x)/d, uy=(aim.y-origin.y)/d
   // Positive lateral displacement = right, looking along the target line.
   function world(p){

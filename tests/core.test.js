@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {calibrate} from '../src/calibration.js'
-import {Vision,sampleHue} from '../src/vision.js'
+import {Vision,sampleTape} from '../src/vision.js'
+import {fmt,lateral,signedAngle} from '../src/ui.js'
 import {track} from '../src/tracker.js'
 import {Swing} from '../src/swing.js'
 import {defaults,importShots} from '../src/storage.js'
@@ -28,16 +29,17 @@ test('Reject reversed corners, near-singular input, bad dimensions and short aim
     assert.throws(()=>calibrate({...demoCal,points}))
   assert.throws(()=>calibrate({...demoCal,width:0}))
 })
-function tape(x=40,y=50,col=[255,12,150]){
+function tape(x=40,y=50,col=[255,206,23],background=[19,76,44]){
   const data=new Uint8ClampedArray(40000)
+  for(let i=0;i<data.length;i+=4)data.set(background,i)
   for(let i=x-3;i<=x+3;i++)for(let j=y-2;j<=y+2;j++)data.set(col,4*(j*100+i))
   return {data,width:100,height:100}
 }
 test('Tape blob, colour wrap, motion gate, no phantom masks',()=>{
   const v=new Vision(),frame=tape(),det=v.detect(frame,defaults)
   assert.equal(det.length,1);near(det[0].x,.405);assert.equal(det[0].area,35)
-  assert.ok(Math.abs(sampleHue(frame,.4,.5)-326)<3)
-  assert.throws(()=>sampleHue(frame,.8,.8))
+  assert.ok(Math.abs(sampleTape(frame,.4,.5).color-47)<3)
+  assert.throws(()=>sampleTape(tape(40,50,[193,193,193]),.4,.5))
   assert.equal(v.detect(tape(20,40,[2,105,6]),defaults).length,0)
   assert.equal(v.detect(tape(50,40,[255,0,4]),{...defaults,color:1}).length,1)
   const opt={...defaults,motion:true}
@@ -45,6 +47,38 @@ test('Tape blob, colour wrap, motion gate, no phantom masks',()=>{
   assert.equal(v.detect(frame,opt).length,0)
   assert.equal(v.detect(tape(49),opt).length,1)
   assert.equal(v.detect(frame,{...defaults,tracking:false}).length,0)
+})
+test('Yellow, sand, black and custom tape can be sampled and tracked on green turf',()=>{
+  const v=new Vision()
+  for(const [color,mode] of [[[255,211,0],'color'],[[223,207,179],'color'],[[36,35,34],'black'],[[255,12,150],'color']]){
+    const frame=tape(40,50,color),config={...defaults,...sampleTape(frame,.4,.5)}
+    assert.equal(config.tapeMode,mode)
+    const found=v.detect(frame,config)
+    assert.equal(found.length,1)
+    near(found[0].x,.405);near(found[0].y,.505)
+    assert.equal(v.detect(tape(40,50,[8,40,22]),config).length,0)
+  }
+})
+test('Motion gate rejects static wood matching sand tape and static dark objects',()=>{
+  for(const color of [[217,192,147],[33,32,32]]){
+    const grass=[21,62,34],frame=tape(40,50,color,grass),v=new Vision()
+    const config={...defaults,...sampleTape(frame,.4,.5),motion:true}
+    const scene=other=>{
+      for(let y=40;y<45;y++)for(let x=10;x<18;x++)other.data.set(color,4*(100*y+x))
+      return other
+    }
+    v.detect(scene(frame),config)
+    assert.equal(v.detect(scene(frame),config).length,0)
+    const moved=v.detect(scene(tape(62,50,color,grass)),config)
+    assert.equal(moved.length,1);near(moved[0].x,.625)
+  }
+})
+test('English formatting keeps SI distances and distinguishes left and right',()=>{
+  assert.equal(defaults.unit,'km/h');assert.equal(fmt(12.3,1,' m'),'12.3 m')
+  assert.equal(lateral(-2.7),'2.7 m L');assert.equal(lateral(3.6),'3.6 m R')
+  assert.equal(lateral(.01),'0.0 m');assert.equal(signedAngle(2.2),'+2.2°')
+  assert.equal(signedAngle(null),'–')
+  assert.equal(clubs[5].name,'4 Iron')
 })
 test('Face requires two separated markers. Positive points right of target',()=>{
   const blob=(x,y)=>({...cal.image(p(x,y)),area:20,score:.9})

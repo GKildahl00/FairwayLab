@@ -26,6 +26,7 @@ test('Worker caches every module, icon and page under a subpath, survives simula
   assert.equal(manifest.name,'FairwayLab')
   assert.equal(manifest.short_name,'FairwayLab')
   assert.equal(manifest.display,'standalone')
+  assert.equal(manifest.lang,'en')
   assert.equal(manifest.scope,'./')
   const modules=await readdir(new URL('../src',import.meta.url))
   for(const name of [manifest.start_url,'index.html','style.css','manifest.webmanifest',...modules.map(n=>'src/'+n),...manifest.icons.map(i=>i.src)]){

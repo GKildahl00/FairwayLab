@@ -1,8 +1,8 @@
 {
   "name":"FairwayLab",
   "short_name":"FairwayLab",
-  "description":"Analysér golfsving lokalt med kameraet og prøv en virtuel driving range.",
-  "lang":"da",
+  "description":"Analyze your swing on your device and practice on a virtual driving range.",
+  "lang":"en",
   "id":"./",
   "start_url":"./",
   "scope":"./",

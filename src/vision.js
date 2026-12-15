@@ -4,24 +4,36 @@ export function hue(r,g,b){
   if(!d) return 0
   return ((high===r?(g-b)/d:high===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360
 }
-export function sampleHue(frame,x,y){
+// Estimate the tape color in a 5 × 5 patch. A dark neutral sample has no useful hue.
+const neutral=(peak,spread)=>spread<=Math.max(12,peak*.36)
+export function sampleTape(frame,x,y){
   const {data,width:w,height:h}=frame
-  let sx=0, sy=0, count=0
+  const dark=[],colored=[]
   for(let j=Math.floor(h*y)-2;j<=Math.floor(h*y)+2;j++)
     for(let i=Math.floor(w*x)-2;i<=Math.floor(w*x)+2;i++){
       if(i<0||j<0||i>=w||j>=h) continue
       const k=(j*w+i)*4, r=data[k],g=data[k+1],b=data[k+2]
-      if(Math.max(r,g,b)-Math.min(r,g,b)<35) continue
-      const a=hue(r,g,b)*Math.PI/180
-      sx+=Math.cos(a);sy+=Math.sin(a);count++
+      const peak=Math.max(r,g,b),spread=peak-Math.min(r,g,b)
+      if(peak<=85&&neutral(peak,spread))dark.push(peak)
+      else if(peak>=55&&spread>=Math.max(12,.08*peak))
+        colored.push({angle:hue(r,g,b)*Math.PI/180,sat:100*spread/peak,peak})
     }
-  if(count<3||Math.hypot(sx,sy)<count*0.65) throw Error('Vælg midten af et mere farvemættet mærke.')
-  return Math.round(Math.atan2(sy,sx)*180/Math.PI+360)%360
+  const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]
+  if(dark.length>=5&&dark.length>colored.length)
+    return {tapeMode:'black',blackLimit:Math.round(median(dark)/2.55)+8}
+  const sx=colored.reduce((s,p)=>s+Math.cos(p.angle),0)
+  const sy=colored.reduce((s,p)=>s+Math.sin(p.angle),0)
+  if(colored.length<5||Math.hypot(sx,sy)<colored.length*.8)
+    throw Error('No clear tape sample. Tap the center of the tape away from edges and glare.')
+  const sat=median(colored.map(p=>p.sat))
+  return {tapeMode:'color',color:Math.round(Math.atan2(sy,sx)*180/Math.PI+360)%360,
+    saturation:Math.max(6,Math.round(sat*.6)),tolerance:sat<40?12:16,
+    minBrightness:Math.round(median(colored.map(p=>p.peak))*.65/2.55)}
 }
 
 export class Vision {
   reset(){ this.previous=null }
-  detect(frame,{color,tolerance,saturation,minArea,motion,tracking}){
+  detect(frame,{color,tolerance,saturation,minArea,motion,tracking,tapeMode,minBrightness,blackLimit}){
     const {data,width:w,height:h}=frame, size=w*h
     if(!tracking){ this.reset();return [] }
     if(this.mask?.length!==size){
@@ -30,12 +42,19 @@ export class Vision {
       this.reset()
     }
     const mask=this.mask, q=this.queue, prev=this.previous
+    const black=tapeMode==='black',low=minBrightness*255/100,high=blackLimit*255/100
+    // Black tape on dark grass changes fewer RGB levels than a bright marker.
+    const motionThreshold=black?28:65
     for(let i=0,j=0;i<size;i++,j+=4){
       const r=data[j],g=data[j+1],b=data[j+2], hi=Math.max(r,g,b)
-      if(hi<55 || hi-Math.min(r,g,b)<saturation*hi/100) continue
-      const dif=Math.abs(hue(r,g,b)-color)
-      if(Math.min(dif,360-dif)>tolerance) continue
-      mask[i]=motion && prev && Math.abs(r-prev[j])+Math.abs(g-prev[j+1])+Math.abs(b-prev[j+2])>65 ? 2:1
+      if(black){
+        if(hi>high||!neutral(hi,hi-Math.min(r,g,b)))continue
+      }else{
+        if(hi<low||hi-Math.min(r,g,b)<saturation*hi/100)continue
+        const dif=Math.abs(hue(r,g,b)-color)
+        if(Math.min(dif,360-dif)>tolerance)continue
+      }
+      mask[i]=motion && prev && Math.abs(r-prev[j])+Math.abs(g-prev[j+1])+Math.abs(b-prev[j+2])>motionThreshold ? 2:1
     }
     this.previous=motion?data:null
     const blobs=[]

@@ -1,5 +1,5 @@
 const prefix='fairwaylab-'+self.registration.scope+'-'
-const version=prefix+'v2'
+const version=prefix+'v3'
 const files=['./','./index.html','./manifest.webmanifest','./style.css',
   ...['app','icons','camera','lab','camera-ui','demo','overlay','calibration','vision','tracker','swing','analysis','clubs','classify','physics','game','stats','storage','ui','render'].map(n=>'./src/'+n+'.js'),
   ...['icon-180','icon-192','icon-512','maskable'].map(n=>'./icons/'+n+'.png')]

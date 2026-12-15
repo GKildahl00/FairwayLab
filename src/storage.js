@@ -1,8 +1,9 @@
 import {clubs} from './clubs.js'
 import {shot} from './game.js'
 
-export const defaults={physical:5,virtual:8,hand:'right',unit:'km/t',target:150,sound:false,
-  fps:240,resolution:1280,analysis:480,color:326,tolerance:23,saturation:43,minArea:6,
+export const defaults={physical:5,virtual:8,hand:'right',unit:'km/h',target:150,sound:false,
+  fps:240,resolution:1280,analysis:480,color:48,tolerance:17,saturation:22,minArea:6,
+  tapeMode:'color',minBrightness:38,blackLimit:22,
   motion:false,tracking:true,pair:false,spacing:60,zone:7.5}
 const prefix='fairwaylab.v1.'
 export function load(key,fallback){
@@ -23,7 +24,7 @@ export function json(data,name){
 // Only import bounded numeric inputs. Rebuild derived results using this version.
 export function importShots(data,rows){
   if(data?.schema!=='fairwaylab-shots-v1'||!Array.isArray(data.rows)||data.rows.length>2000)
-    throw Error('Vælg en FairwayLab-slagbog med op til 2.000 slag.')
+    throw Error('Choose a FairwayLab shot history file with up to 2,000 shots.')
   const output=new Map(rows.map(r=>[r.date,r]))
   const between=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b
   for(const r of data.rows){
@@ -32,9 +33,9 @@ export function importShots(data,rows){
       ||![physical,virtual].every(i=>Number.isInteger(i)&&clubs[i])
       ||!['right','left'].includes(hand)||!between(ms,.1,65)||!between(path,-35,35)
       ||!(face===null||between(face,-55,55))||!(confidence===null||between(confidence,0,100)))
-      throw Error('Ugyldige slagdata. Filen blev ikke indlæst.')
+      throw Error('Invalid shot data. No shots were imported.')
     if(!output.has(date)) output.set(date,shot({date,source,physical,virtual,hand,ms,path,face,confidence}).record)
   }
-  if(output.size>2000) throw Error('Der er plads til 2.000 slag. Eksportér din nuværende slagbog først.')
+  if(output.size>2000) throw Error('Shot History can hold up to 2,000 shots. Export your current shots first.')
   return [...output.values()].sort((a,b)=>b.date-a.date)
 }

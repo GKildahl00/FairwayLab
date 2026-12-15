@@ -52,7 +52,7 @@ function iron(g,x,y){
   g.beginPath();g.roundRect(-33,-90,72,206,[25,15,17,18]);g.fill()
   g.strokeStyle='#d2ded994';g.lineWidth=1.5
   for(let i=-21;i<37;i+=6){g.beginPath();g.moveTo(i,-72);g.lineTo(i,104);g.stroke()}
-  g.fillStyle='#ff168e';g.beginPath();g.roundRect(-26,-13,52,26,4);g.fill()
+  g.fillStyle='#ffce17';g.beginPath();g.roundRect(-26,-13,52,26,4);g.fill()
   g.restore()
 }
 export function paintDemo(g,time=null){

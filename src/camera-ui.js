@@ -2,22 +2,22 @@ import {getCamera,observe,diagnostics,Metrics} from './camera.js'
 import {Lab} from './lab.js'
 import {calibrate,distance} from './calibration.js'
 import {paintDemo,demoCal,guide} from './demo.js'
-import {sampleHue} from './vision.js'
+import {sampleTape} from './vision.js'
 import {overlay} from './overlay.js'
 import {load,save,download,json,defaults} from './storage.js'
-import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor} from './ui.js'
+import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor,signedAngle,lateral} from './ui.js'
 
 export function cameraUI(options,onShot,onChange){
   const lab=new Lab(),video=$('video'),stage=$('stage')
   const g=$('feed').getContext('2d',{alpha:false}),ink=$('ink').getContext('2d')
   const analysis=document.createElement('canvas'),cv=analysis.getContext('2d',{willReadFrequently:true})
   const copy=document.createElement('canvas'),cp=copy.getContext('2d')
-  let source='idle',cal=null,calData=null,info={},stopLoop,objectURL,token=0
+  let source='idle',cal=null,calData=null,info={},stopLoop,objectURL,token=0,opening=false
   let pick='',points=[],playing=false,replay=null,lastUI=0,ended=false,remembered=false,check=null
   const demoOptions={...defaults,zone:7.5}
   const opts=()=>source==='demo'?demoOptions:options
   const notice=text=>{$('notice').textContent=text;show('notice',!!text)}
-  const steps=['Øverste venstre hjørne','Øverste højre hjørne','Nederste højre hjørne','Nederste venstre hjørne','Virtuel bold','Målretning']
+  const steps=['Top left corner','Top right corner','Bottom right corner','Bottom left corner','Virtual Ball Position','Target Line']
   function fit(){
     const ratio=g.canvas.width/g.canvas.height
     const box=stage.getBoundingClientRect()
@@ -35,26 +35,26 @@ export function cameraUI(options,onShot,onChange){
     fit()
   }
   function status(){
-    if(!options.tracking && source!=='demo')return 'Sporing er slået fra'
-    if(pick||replay)return 'Analysen er sat på pause'
-    if(source==='idle')return 'Start kameraet i Camera Lab'
-    if(source==='demo')return 'Syntetisk demo'
-    if(!cal)return 'Mangler kalibrering'
-    if(source==='file'&&!+$('slow').value)return 'Angiv filens tidsbase'
-    if(info.timing!=='mediaTime')return 'Billedtider er ikke tilgængelige'
-    if(ended)return 'Video slut'
-    if(source==='file'&&video.paused)return 'Video på pause'
+    if(!options.tracking && source!=='demo')return 'Tracking Off'
+    if(pick||replay)return 'Analysis Paused'
+    if(source==='idle')return 'Start the camera in Camera Lab'
+    if(source==='demo')return 'Simulated Demo'
+    if(!cal)return 'Calibration Required'
+    if(source==='file'&&!+$('slow').value)return 'Set Video Timing'
+    if(info.timing!=='mediaTime')return 'Frame Timing Unavailable'
+    if(ended)return 'End of Video'
+    if(source==='file'&&video.paused)return 'Video Paused'
     return lab.swing.state
   }
   function controls(){
     const idle=source==='idle',demo=source==='demo',active=!idle&&!demo
     $('source').textContent=sources[source]
     $('source').classList.toggle('live',source==='camera')
-    $('start').querySelector('span').textContent=active?(source==='file'?'Luk video':'Stop kamera'):'Start kamera'
+    $('start').querySelector('span').textContent=active?(source==='file'?'Close Video':'Stop Camera'):'Start Camera'
     $('start').classList.toggle('stop',active)
     $('format').textContent=info.width?info.width+' × '+info.height:''
     show('demo',(idle||demo)&&!replay&&!pick)
-    $('demo').lastChild.textContent=idle?'Prøv demo':ended?'Gentag demo':'Stop demo'
+    $('demo').lastChild.textContent=idle?'Try Demo':ended?'Replay Demo':'Stop Demo'
     show('phase',!idle&&!pick&&!replay&&!demo)
     show('expand',!pick)
     stage.querySelector('.hud').hidden=!!pick
@@ -67,15 +67,17 @@ export function cameraUI(options,onShot,onChange){
     $('calibrate').disabled=demo
     $('sample').disabled=demo
     for(const id of ['replay','snapshot','exportLab'])$(id).disabled=!lab.last||!!pick
-    $('calStatus').textContent=cal?demo?'Demo':remembered?'Genbrugt':'Kalibreret':'Mangler'
+    $('calStatus').textContent=cal?demo?'Demo':remembered?'Restored':'Calibrated':'Not Set'
     $('calStatus').classList.toggle('good',!!cal)
-    $('colorName').textContent=opts().tracking?opts().color+'°'+(opts().pair?' · 2 mærker':''):'Fra'
-    $('swatch').style.background='hsl('+opts().color+' 95% 56%)'
+    const black=opts().tapeMode==='black'
+    const label=black?'Black':opts().color+'°'
+    $('colorName').textContent=opts().tracking?label+(opts().pair?' · 2 markers':''):'Off'
+    $('swatch').style.background=black?'#090909':'hsl('+opts().color+' 75% 62%)'
     $('request').textContent=(source==='camera'||idle?options.fps:'–')+' / '+fmt(info.fps,0)+' FPS'
     $('pixels').textContent=$('format').textContent||'–'
     $('cap').textContent=fmt(info.max,0,' FPS')
     $('timing').textContent=info.timing||'–'
-    $('facing').textContent=({environment:'Bagkamera',user:'Frontkamera'})[info.facing]||'–'
+    $('facing').textContent=({environment:'Rear Camera',user:'Front Camera'})[info.facing]||'–'
     $('exposure').textContent=fmt(info.exposure,2)
     $('phase').textContent=status()
     onChange(status())
@@ -93,7 +95,7 @@ export function cameraUI(options,onShot,onChange){
     $('lag').textContent=fmt(m.lag,1,' ms')
     $('drops').textContent=fmt(m.missed,0)+' / '+fmt(m.dropped,0)
     $('objects').textContent=item?item.blobs.length+' / '+item.trail.length:'–'
-    $('quality').textContent=fmt(item?.point?.score*100,0,' %')
+    $('quality').textContent=fmt(item?.point?.score*100,0,'%')
     $('fill').style.width=(item?.point?.score||0)*100+'%'
     $('phase').textContent=status()
     if(source==='file'&&Number.isFinite(video.duration)){
@@ -103,15 +105,17 @@ export function cameraUI(options,onShot,onChange){
     onChange(status())
   }
   function result(event){
-    $('eventSource').textContent=sources[source]+(event.valid?' · estimat':' · afvist')
+    $('eventSource').textContent=sources[source]+(event.valid?' · Estimated':' · Rejected')
     if(!event.valid){
-      $('eventData').innerHTML='<p class="warn">'+event.reason+'. '+event.count+' punkter.</p>'
+      $('eventData').innerHTML='<p class="warn">'+event.reason+'. '+event.count+(event.count===1?' tracking point.':' tracking points.')+'</p>'
       tone(options,210);return
     }
-    $('eventData').innerHTML=data({'Fart i planet':fmt(event.ms*speedFactor(options.unit),1,' '+options.unit),
-      'Køllebane':fmt(event.path,1,'°'),'Slagflade · forsøg':fmt(event.face,1,'°'),'Sporkvalitet':event.confidence+' %',
-      'Afvigelse':fmt(event.offset*100,1,' cm'),'Punkter':event.count})+
-      '<p>'+(source==='demo'?'Syntetiske billeder. Demoen gemmes ikke.':'2D-estimat fra markørens bevægelse. Højde og træf er ukendte.')+'</p>'
+    $('eventData').innerHTML=data({'Club Speed':fmt(event.ms*speedFactor(options.unit),1,' '+options.unit),
+      'Club Path':signedAngle(event.path),'Face Angle':signedAngle(event.face),'Face to Path':signedAngle(event.faceToPath),
+      'Tracking Confidence':event.confidence+'%','Marker Offset':lateral(event.offset*100,'cm'),'Tracking Points':event.count})+
+      '<p>'+(source==='demo'?'Simulated frames. Demo swings are not saved.':
+        'Club Speed and Club Path are 2D estimates. '+(event.face==null?'Face Angle requires two visible markers.':'Face Angle is experimental.')+
+        ' Marker Offset shows how far the tape passes left or right of the virtual ball.')+'</p>'
     tone(options,1040)
     if(source!=='demo')onShot(event,source)
   }
@@ -124,14 +128,14 @@ export function cameraUI(options,onShot,onChange){
     controls();readouts()
   }
   function clear(){
-    token++;stopLoop?.();stopLoop=null
+    token++;opening=false;stopLoop?.();stopLoop=null
     if(video.srcObject)for(const track of video.srcObject.getTracks()){track.onended=null;track.stop()}
     video.pause();video.srcObject=null;video.removeAttribute('src');video.load()
     if(objectURL)URL.revokeObjectURL(objectURL)
     objectURL=null;pick='';replay=null;cal=null;calData=null;check=null;remembered=false;ended=false;info={};source='idle'
     stage.classList.remove('big')
-    $('eventSource').textContent='Ingen data'
-    $('eventData').innerHTML='<p>Start kameraet og kalibrer, eller prøv et syntetisk sving med demoen.</p>'
+    $('eventSource').textContent='No Data'
+    $('eventData').innerHTML='<p>Start the camera and calibrate your mat, or try a simulated swing in the demo.</p>'
     reset();idleScreen();notice('')
   }
   function tick(stamp){
@@ -140,7 +144,7 @@ export function cameraUI(options,onShot,onChange){
     if(!demo){
       if(video.videoWidth!==info.width||video.videoHeight!==info.height){
         info=diagnostics(video);size(info.width,info.height);cal=calData=check=null;reset()
-        notice('Billedformatet er ændret. Kalibrer igen.')
+        notice('The frame size changed. Calibrate again.')
       }
       g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
     }
@@ -152,14 +156,14 @@ export function cameraUI(options,onShot,onChange){
     const item=lab.process(frame,stamp,opts(),cal,t,start,timed)
     overlay(ink,item,cal,null,opts().zone)
     if(lab.buffer.length===1)controls()
-    if(item.state!==previous&&item.state==='Gennemsving')tone(options,720)
-    if(item.state!==previous&&item.state==='Klar')tone(options,540)
+    if(item.state!==previous&&item.state==='Follow-Through')tone(options,720)
+    if(item.state!==previous&&item.state==='Ready')tone(options,540)
     if(item.event)result(item.event)
     if(stamp.now-lastUI>150||item.event||!lastUI){readouts(item);lastUI=stamp.now}
   }
   function startDemo(){
     clear();source='demo';calData=demoCal;cal=calibrate(calData);size(1280,800);controls()
-    notice('Demo med syntetisk tid og automatisk kalibrering. Brug Replay til at se hvert billede.')
+    notice('This demo uses simulated frames and preset calibration. Select Replay to step through the swing.')
     let n=0,id
     function step(){
       if(!replay){
@@ -174,16 +178,17 @@ export function cameraUI(options,onShot,onChange){
   }
   function fail(e){
     clear()
-    say(({NotAllowedError:'Tillad kameraet i browserens webstedsindstillinger, og start igen.',
-      NotFoundError:'Intet tilgængeligt kamera. Prøv en lokal video.',
-      NotReadableError:'Kameraet er optaget. Luk andre kameraapps og prøv igen.',
-      NotSupportedError:'Videoformatet understøttes ikke. Prøv MP4 med H.264.'})[e.name]||e.message)
+    say(({NotAllowedError:'Allow camera access in your browser settings, then try again.',
+      NotFoundError:'No camera is available. Try opening a video.',
+      NotReadableError:'Camera in use. Close other camera apps and try again.',
+      NotSupportedError:'Unsupported video format. Try an H.264 MP4 file.'})[e.name]||
+      (e.constructor===Error?e.message:'Could not start the camera or video. Try again or choose a different source.'))
   }
   async function begin(file){
-    clear();const run=token
+    clear();opening=true;const run=token
     if(options.sound)enableSound()
-    notice(file?'Åbner video …':'Venter på kameraadgang …')
-    $('start').querySelector('span').textContent='Annuller'
+    notice(file?'Opening video…':'Waiting for camera access…')
+    $('start').querySelector('span').textContent='Cancel'
     try{
       if(file){
         objectURL=URL.createObjectURL(file)
@@ -194,12 +199,12 @@ export function cameraUI(options,onShot,onChange){
         const stream=await getCamera(options)
         if(token!==run){stream.getTracks().forEach(t=>t.stop());return}
         video.srcObject=stream
-        stream.getVideoTracks()[0].onended=()=>{clear();notice('Kameraforbindelsen sluttede. Start igen.')}
+        stream.getVideoTracks()[0].onended=()=>{clear();notice('Camera disconnected. Start the camera again.')}
       }
       await video.play()
       if(token!==run)return
-      source=file?'file':'camera'
-      $('eventData').innerHTML='<p>Afventer en passage gennem impactzonen efter kalibrering.</p>'
+      opening=false;source=file?'file':'camera'
+      $('eventData').innerHTML='<p>After calibration, swing through the impact zone.</p>'
       info=diagnostics(video)
       size(info.width,info.height);controls()
       stopLoop=observe(video,tick)
@@ -207,10 +212,10 @@ export function cameraUI(options,onShot,onChange){
         video.pause();video.currentTime=0
         g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
       }
-      notice((info.facing==='user'?'Frontkamera valgt af browseren. ':'')+'Markér køllen med pink tape. Kalibrer opstillingen, og vælg tapens farve i billedet.')
+      notice((info.facing==='user'?'Your browser selected the front camera. ':'')+'Start with yellow or sand-colored tape on the clubhead. Select Sample Tape, tap the marker, then calibrate the mat.')
     }catch(e){if(token===run)fail(e)}
   }
-  $('start').onclick=()=>source==='camera'||source==='file'||$('start').textContent.includes('Annuller')?clear():begin()
+  $('start').onclick=()=>source==='camera'||source==='file'||opening?clear():begin()
   $('liveStop').onclick=clear
   $('demo').onclick=()=>source==='demo'&&!ended?clear():startDemo()
   $('open').onclick=()=>$('file').click()
@@ -222,10 +227,10 @@ export function cameraUI(options,onShot,onChange){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('big');fit()}})
   window.addEventListener('pagehide',clear)
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden&&source==='camera'){clear();notice('Kameraet stoppede, da appen gik i baggrunden.')}
+    if(document.hidden&&source==='camera'){clear();notice('The camera stopped when the app went into the background.')}
   })
   video.onplay=()=>{ended=false;$('play').textContent='Pause'}
-  video.onpause=()=>{$('play').textContent='Afspil';onChange(status())}
+  video.onpause=()=>{$('play').textContent='Play';onChange(status())}
   video.onended=()=>{ended=true;controls()}
   video.onseeked=()=>{
     if(source==='file'&&!pick&&!replay){
@@ -236,7 +241,7 @@ export function cameraUI(options,onShot,onChange){
   $('play').onclick=()=>{if(video.paused){if(ended)reset();video.play().catch(fail)}else video.pause()}
   $('position').oninput=e=>{if(Number.isFinite(video.duration)){video.pause();reset();video.currentTime=e.target.value*video.duration}}
   $('rate').onchange=e=>{video.playbackRate=+e.target.value}
-  $('slow').onchange=()=>{reset();notice('Tidsbase valgt. Afspil passagen fra før svinget.')}
+  $('slow').onchange=()=>{reset();notice('Video timing updated. Replay from just before the swing.')}
   function freeze(){
     playing=source==='file'&&!video.paused
     if(playing)video.pause()
@@ -251,10 +256,11 @@ export function cameraUI(options,onShot,onChange){
     readouts(lab.last)
   }
   function openPick(mode){
-    if(source==='idle'){say('Start kameraet eller åbn en video først. Demoen har sin egen kalibrering.');return}
+    if(source==='idle'){say('Start the camera or open a video first. The demo has its own calibration.');return}
     freeze();pick=mode;points=[]
     if(mode==='cal'){
       const previous=load('cal',null)
+      for(const field of $('calForm').querySelectorAll('input'))field.setCustomValidity('')
       $('safe').checked=false
       $('matW').value=previous?+(previous.width*100).toFixed(1):''
       $('matH').value=previous?+(previous.height*100).toFixed(1):''
@@ -264,15 +270,15 @@ export function cameraUI(options,onShot,onChange){
   }
   function renderPoints(){
     controls()
-    $('step').textContent=pick==='sample'?'Tryk midt på tapen':points.length<6?
-      (points.length+1)+' / 6 · '+steps[points.length]:'Kontrollér punkterne'
-    $('stepInfo').textContent=pick==='sample'?'Billedet er frosset. Brug et tydeligt, farvet mærke.':
-      points.length===5?'Tryk i slagretningen, mindst 8 cm fra bolden.':
-      points.length===6?'Målretningen går fra 5 til 6.':'Tryk på billedet for at markere punktet.'
+    $('step').textContent=pick==='sample'?'Tap the center of the tape':points.length<6?
+      (points.length+1)+' / 6 · '+steps[points.length]:'Review the six points'
+    $('stepInfo').textContent=pick==='sample'?'The frame is paused. Tap the tape in good light, away from glare and shadows.':
+      points.length===5?'Tap a point on the target line at least 8 cm beyond the ball.':
+      points.length===6?'The target line runs from point 5 to point 6.':'Tap the image to mark this point.'
     if(pick==='ruler'){
-      $('step').textContent=points.length<2?(points.length+1)+' / 2 · Kontrollér afstanden':
+      $('step').textContent=points.length<2?(points.length+1)+' / 2 · Check Distance':
         fmt(100*distance(...points.map(cal.world)),1,' cm')
-      $('stepInfo').textContent='Markér enderne af en kendt strækning på måtten, og sammenlign med dit målebånd.'
+      $('stepInfo').textContent='Tap both ends of a known distance on the mat and compare the result with your tape measure.'
     }
     show('commit',pick!=='sample');$('commit').disabled=points.length!==(pick==='ruler'?2:6)
     show('undo',pick!=='sample');$('undo').disabled=!points.length
@@ -292,26 +298,29 @@ export function cameraUI(options,onShot,onChange){
     const p={x:(e.clientX-box.left)/box.width,y:(e.clientY-box.top)/box.height}
     if(pick==='sample'){
       try{
-        options.color=sampleHue(cp.getImageData(0,0,copy.width,copy.height),p.x,p.y)
+        const sampled=sampleTape(cp.getImageData(0,0,copy.width,copy.height),p.x,p.y)
+        Object.assign(options,sampled)
         options.tracking=true
-        if(!save('settings',options))say('Farven gælder kun i denne session.')
-        reset();unfreeze();notice('Farve valgt. Kontrollér den grønne ramme omkring tapen.')
-      }catch(err){$('stepInfo').textContent=err.message}
+        if(!save('settings',options))say('The tape settings will only last for this session.')
+        reset();unfreeze()
+        notice(sampled.tapeMode==='black'?'Black tape selected. Check that the green box follows the tape and stays clear of shadows.':
+          'Tape sampled. Check that the green box follows the tape. If the floor also lights up, enable Require motion in Tracking.')
+      }catch(err){$('stepInfo').textContent=err.constructor===Error?err.message:'Could not sample this frame. Try a different frame.'}
     }else if(points.length<(pick==='ruler'?2:6)){points.push(p);renderPoints()}
   }
   function applyCal(spec,reuse=false){
     try{
       const next=calibrate(spec)
       calData=spec;cal=next;remembered=reuse;check=null
-      if(source==='camera'&&!save('cal',spec))say('Kalibrering gælder kun i denne session.')
-      reset();unfreeze();notice('Kalibreret. Start med en langsom passage gennem cirklen mod pilen.')
+      if(source==='camera'&&!save('cal',spec))say('Calibration will only last for this session.')
+      reset();unfreeze();notice('Calibrated. Start with a slow swing through the circle in the direction of the arrow.')
       tone(options,540)
-    }catch(e){$('stepInfo').textContent=e.message}
+    }catch(e){$('stepInfo').textContent=e.constructor===Error?e.message:'Calibration failed. Mark the six points again.'}
   }
   $('commit').onclick=()=>{
     if(pick==='ruler'){
       check={points,metres:distance(...points.map(cal.world))}
-      $('measurement').textContent='Kontrolmål · '+fmt(100*check.metres,1,' cm')
+      $('measurement').textContent='Measured Distance · '+fmt(100*check.metres,1,' cm')
       unfreeze()
     }else applyCal({points,width:+$('matW').value/100,height:+$('matH').value/100,format:info.width+'x'+info.height})
   }
@@ -335,7 +344,7 @@ export function cameraUI(options,onShot,onChange){
     $('usePassage').classList.toggle('selected',passage)
     $('useLatest').classList.toggle('selected',!passage)
     controls();$('scrub').max=replay.length-1
-    const crossing=replay.findIndex(r=>r.state==='Gennemsving')
+    const crossing=replay.findIndex(r=>r.state==='Follow-Through')
     replayAt(crossing>=0?crossing:replay.length-1)
   }
   $('replay').onclick=()=>{freeze();chooseClip(!!lab.saved.length)}
@@ -350,7 +359,7 @@ export function cameraUI(options,onShot,onChange){
     image.width=g.canvas.width;image.height=g.canvas.height
     const context=image.getContext('2d')
     context.drawImage(g.canvas,0,0);context.drawImage(ink.canvas,0,0)
-    image.toBlob(blob=>blob?download(blob,'FairwayLab-'+source+'-'+Date.now()+'.png'):say('Foto kunne ikke gemmes.'))
+    image.toBlob(blob=>blob?download(blob,'FairwayLab-'+source+'-'+Date.now()+'.png'):say('Could not save this frame.'))
   }
   $('exportLab').onclick=()=>json({schema:'fairwaylab-lab-v1',source,options:opts(),info,
     calibration:calData,check,metrics:source==='demo'?null:lab.metrics.read(),

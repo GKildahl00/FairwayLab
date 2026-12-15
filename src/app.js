@@ -1,5 +1,5 @@
 import {icons} from './icons.js'
-import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor} from './ui.js'
+import {$,show,fmt,say,sources,data,tone,enableSound,speedFactor,signedAngle,lateral,setupValidation} from './ui.js'
 import {cameraUI} from './camera-ui.js'
 import {clubs} from './clubs.js'
 import {shot} from './game.js'
@@ -8,14 +8,17 @@ import {statistics} from './stats.js'
 import {drawRange,scatter} from './render.js'
 
 icons()
+setupValidation()
 const options={...defaults,...load('settings',{})}
+// Keep previously saved metric settings when switching to the English unit label.
+options.unit=options.unit==='mph'?'mph':'km/h'
 let rows=load('shots',[]),tab='camera',mode='manual',view='back',stopRender,last={}
 const factor=()=>speedFactor(options.unit)
 const speed=ms=>fmt(ms*factor(),1,' '+options.unit)
 const m=n=>fmt(n,1,' m'),deg=n=>fmt(n,1,'°')
-const persist=()=>{if(!save('settings',options))say('Lokal lagring er blokeret. Indstillingerne gælder for denne session.')}
+const persist=()=>{if(!save('settings',options))say('Local storage is unavailable. These settings will last until you close the app.')}
 for(const id of ['physical','virtual','clubFilter']){
-  if(id==='clubFilter')$(id).add(new Option('Alle køller','all'))
+  if(id==='clubFilter')$(id).add(new Option('All Clubs','all'))
   clubs.forEach((c,i)=>$(id).add(new Option(c.name,i)))
 }
 $('virtual').value=options.virtual;$('target').value=options.target
@@ -23,7 +26,7 @@ let camera
 camera=cameraUI(options,register,(state)=>{
   const live=camera?.source()==='camera'
   show('liveStop',live&&tab!=='camera')
-  $('rangeStatus').textContent=live?state:'Start bagkameraet i Camera Lab og kalibrer først.'
+  $('rangeStatus').textContent=live?state:'Start the rear camera in Camera Lab and calibrate your mat.'
   $('rangeSource').classList.toggle('live',mode==='camera'&&live)
 })
 function visit(name){
@@ -58,20 +61,31 @@ function panel(key){
 }
 const configIds=Object.keys(defaults).filter(k=>!['target','virtual'].includes(k))
 const inputFor=k=>$(k==='tracking'?'trackingOn':k)
+function tapeControls(){
+  const black=$('tapeMode').value==='black'
+  show('colorFields',!black);show('blackField',black)
+  for(const field of $('colorFields').querySelectorAll('input'))field.disabled=black
+  $('blackLimit').disabled=!black
+  $('tapeHelp').textContent=black?
+    'Black tape works best against a bright surface. Shadows and dark parts of the club can look like tape. Lower the brightness limit or enable Require motion if needed.':
+    'Try yellow or sand-colored tape. Use Sample Tape in Camera Lab to match it to your lighting. Enable Require motion if the floor is a similar color.'
+}
+$('tapeMode').onchange=tapeControls
 function settings(section){
   for(const k of configIds){
     const input=inputFor(k)
+    input.setCustomValidity('')
     if(input.type==='checkbox')input.checked=options[k]
     else input.value=options[k]
   }
-  panel(section);$('config').showModal()
+  tapeControls();panel(section);$('config').showModal()
 }
 $('settings').onclick=()=>settings('general')
 $('tune').onclick=()=>settings('capture')
 $('trackingOptions').onclick=()=>settings('tracking')
 document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>panel(b.dataset.panel))
 $('configForm').addEventListener('invalid',e=>{
-  const id=e.target.parentElement.closest('[id]')?.id
+  const id=e.target.closest('#capture, #general, #tracking')?.id
   if(['capture','general','tracking'].includes(id))panel(id)
 },true)
 $('configForm').onsubmit=e=>{
@@ -79,6 +93,7 @@ $('configForm').onsubmit=e=>{
   const old={...options}
   for(const k of configIds){
     const input=inputFor(k)
+    if(input.disabled)continue
     options[k]=input.type==='checkbox'?input.checked:typeof defaults[k]==='number'?+input.value:input.value
   }
   if(options.sound){enableSound();tone(options,540)}
@@ -89,7 +104,7 @@ $('configForm').onsubmit=e=>{
   if(tab==='history')historyView()
 }
 function saveRows(){
-  if(!save('shots',rows))say('Slagene er kun i hukommelsen. Eksportér slagbogen før du lukker appen.')
+  if(!save('shots',rows))say('Shots are only in memory. Export your shot history before closing the app.')
 }
 function register({ms,path,face,confidence=null},source){
   const {physical,virtual,hand}=options
@@ -97,45 +112,48 @@ function register({ms,path,face,confidence=null},source){
   last[source]=run
   rows.unshift(run.record)
   if(rows.length>2000){
-    rows.pop();say('Slagbogens grænse på 2.000 slag er nået. Det ældste slag er udgået. Eksportér din slagbog.')
+    rows.pop();say('Shot History has reached its 2,000-shot limit. The oldest shot was removed. Export your shots to keep a copy.')
   }
   saveRows()
   if(tab==='range'&&mode===source)renderRange(true)
   if(tab==='history')historyView()
 }
 function detailed(r){
-  return data({'Carry':m(r.carry),'Total':m(r.total),'Side · + højre':m(r.offline),'Tophøjde':m(r.apex),
-    'Fysisk fart':speed(r.ms),'Virtuel fart':speed(r.clubSpeed),'Køllebane':deg(r.path),'Slagflade':deg(r.face)})+
-    '<details><summary>Boldflugt og antagelser</summary>'+
-    data({'Boldfart':speed(r.ballSpeed),'Smash':fmt(r.smash,2),'Udgangsvinkel':deg(r.launch),
-      'Startretning':deg(r.direction),'Spin':fmt(r.spin,0,' rpm'),'Spinakse':deg(r.axis),
-      'Flyvetid':fmt(r.time,2,' s'),'Landing':deg(r.landing),'Efter landing':m(r.roll),
-      'Flade − bane':r.faceAssumed?'–':deg(r.faceToPath),'Dynamisk loft':deg(r.dynamicLoft),
-      'Angrebsvinkel':deg(r.attack),'Spin loft':deg(r.spinLoft),'Sporkvalitet':fmt(r.confidence,0,' %')})+
-    '<p>'+clubs[r.physical].name+' fysisk → '+clubs[r.virtual].name+' virtuelt. '+
-    (r.source==='manual'?'Fart, bane og flade er indtastet. ':'Fart og bane er 2D-estimater. ')+
-    (r.faceAssumed?'Slagfladen er ukendt og antages at følge banen. ':r.source==='manual'?'':'Slagfladen er et eksperimentelt skøn. ')+
-    'Centralt træf, loft og angrebsvinkel antages. Al boldflugt er simuleret. Svingtempo og faktisk træfpunkt er ukendte.</p></details>'
+  const manual=r.source==='manual'
+  const provenance=manual?'Manual swing data.':'Club Speed and Club Path are 2D estimates from the tape.'
+  const faceNote=r.faceAssumed?' Face Angle is unknown. The model assumes a face square to the path.':
+    manual?'':' Face Angle is an experimental estimate.'
+  return data({'Carry':m(r.carry),'Total':m(r.total),'Side':lateral(r.offline),'Apex Height':m(r.apex),
+    'Club Speed':speed(r.ms),'Virtual Club Speed':speed(r.clubSpeed),'Ball Speed':speed(r.ballSpeed),'Smash Factor':fmt(r.smash,2),
+    'Club Path':signedAngle(r.path),'Face Angle':signedAngle(r.face),'Face to Path':r.faceAssumed?'–':signedAngle(r.faceToPath),
+    'Spin Rate':fmt(r.spin,0,' rpm')})+
+    '<p>Physical '+clubs[r.physical].name+' → Virtual '+clubs[r.virtual].name+'. '+provenance+faceNote+' Ball flight is simulated.</p>'+
+    '<details><summary>Ball Flight &amp; Model Assumptions</summary>'+
+    data({'Launch Angle':deg(r.launch),'Launch Direction':signedAngle(r.direction),'Spin Axis':signedAngle(r.axis),
+      'Hang Time':fmt(r.time,2,' s'),'Landing Angle':deg(r.landing),'Roll':m(r.roll),
+      'Dynamic Loft':deg(r.dynamicLoft),'Attack Angle':signedAngle(r.attack),'Spin Loft':deg(r.spinLoft),
+      ...(manual?{}:{'Tracking Confidence':fmt(r.confidence,0,'%')})})+
+    '<p>Side shows how far left or right the ball lands relative to the target line. The model uses the virtual club for Smash Factor and Ball Speed. It assumes center contact, Dynamic Loft and Attack Angle. Swing tempo and actual strike location are unknown.</p></details>'
 }
 function renderRange(animate=false){
   stopRender?.()
   const manual=mode==='manual',current=last[mode],r=current?.record
   show('manualFields',manual);show('cameraFields',!manual)
   switchButtons('[data-mode]','mode',mode);switchButtons('[data-view]','view',view)
-  $('rangeSource').textContent=(manual?'Simulation':'Kamera')+' · '+options.target+' m'
+  $('rangeSource').textContent=(manual?'Simulation':'Camera')+' · '+options.target+' m'
   $('rangeSource').classList.toggle('live',!manual&&camera.source()==='camera')
-  $('rangeStatus').textContent=camera.source()==='camera'?camera.status():'Start bagkameraet i Camera Lab og kalibrer først.'
-  $('speedLabel').textContent='Fysisk '+clubs[options.physical].name+' · '+options.unit
+  $('rangeStatus').textContent=camera.source()==='camera'?camera.status():'Start the rear camera in Camera Lab and calibrate your mat.'
+  $('speedLabel').textContent='Club Speed · Physical '+clubs[options.physical].name+' ('+options.unit+')'
   $('speed').max=65*factor()
   const filtered=rows.filter(row=>row.source===mode&&row.virtual===options.virtual).slice(0,40)
   $('again').disabled=!r
-  $('shape').textContent=r?r.shape:'Ingen slag'
-  $('results').innerHTML=r?detailed(r):'<p>'+(manual?'Simuler et slag for at se boldflugten.':'Afventer et kalibreret sving.')+'</p>'
+  $('shape').textContent=r?r.shape:'No Shots'
+  $('results').innerHTML=r?detailed(r):'<p>'+(manual?'Simulate a shot to see its ball flight.':'Waiting for a swing after calibration.')+'</p>'
   stopRender=drawRange($('course'),view,options.target,current,filtered.filter(row=>row.date!==r?.date),animate,d=>{
     $('distance').textContent=r?m(d):''
   })
   const radius=scatter($('dispersion'),filtered,options.target)
-  $('scatterInfo').textContent=filtered.length+' slag med '+clubs[options.virtual].name+' · centrum '+options.target+' m · radius '+radius+' m'
+  $('scatterInfo').textContent=shotCount(filtered.length)+' · '+clubs[options.virtual].name+' · Target '+options.target+' m · Radius '+radius+' m'
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;renderRange()})
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;renderRange()})
@@ -152,33 +170,34 @@ $('rangeForm').onsubmit=e=>{
   e.preventDefault()
   if(mode==='manual')register({ms:+$('speed').value/factor(),path:+$('path').value,face:+$('face').value},'manual')
 }
+const shotCount=n=>n+(n===1?' shot':' shots')
 function historyView(){
   const source=$('filter').value,club=$('clubFilter').value
   const filtered=rows.filter(r=>r.source===source&&(club==='all'||r.virtual===+club))
   const s=statistics(filtered)
   $('export').disabled=!rows.length
-  $('statistics').innerHTML='<h2>Statistik · '+filtered.length+' slag</h2>'
+  $('statistics').innerHTML='<h2>Stats · '+shotCount(filtered.length)+'</h2>'
   if(!s){
-    $('rows').innerHTML='<div class="card pad">Ingen slag fra denne kilde endnu.<p>Kamera, video og manuel simulation har hver sin historik. Vælg kilden ovenfor.</p></div>'
+    $('rows').innerHTML='<div class="card pad">No shots match these filters.<p>Camera, video and simulated shots have separate histories. Select a different source or club above.</p></div>'
     return
   }
-  let html=data({'Gns. carry':m(s.carry),'Længste carry':m(s.longest),'Gns. fysisk fart':speed(s.speed),
-    'Carry · σ':m(s.deviation),'Side · σ':m(s.dispersion),'Typisk':s.typical})
-  html+='<h3>Gennemsnitlig carry</h3><dl>'
+  let html=data({'Avg. Carry':m(s.carry),'Longest Carry':m(s.longest),'Avg. Club Speed':speed(s.speed),
+    'Carry Std. Dev.':m(s.deviation),'Side Std. Dev.':m(s.dispersion),'Typical Shot Shape':s.typical})
+  html+='<h3>Average Carry by Club</h3><dl>'
   clubs.forEach((c,i)=>{
     const part=statistics(filtered.filter(r=>r.virtual===i))
     if(part)html+='<dt>'+c.name+'</dt><dd>'+m(part.carry)+'</dd>'
   })
-  html+='</dl><h3>Slagtyper</h3><dl>'+Object.entries(s.shapes).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'
+  html+='</dl><h3>Shot Shapes</h3><dl>'+Object.entries(s.shapes).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'
   if(s.trend.length>=2){
     const high=Math.max(...s.trend),low=Math.min(...s.trend)
     const points=s.trend.map((v,i)=>(5+290*i/(s.trend.length-1))+','+(68-60*(v-low)/(high-low||1)))
-    html+='<h3>Carry · seneste '+points.length+'</h3><svg viewBox="0 0 300 78" role="img" aria-label="Udvikling i carry"><polyline points="'+points.join(' ')+'" fill="none" stroke="#bbf658" stroke-width="3"/></svg><small>'+m(low)+' til '+m(high)+' · nyeste til højre</small>'
+    html+='<h3>Carry · Last '+points.length+'</h3><svg viewBox="0 0 300 78" role="img" aria-label="Carry trend"><polyline points="'+points.join(' ')+'" fill="none" stroke="#bbf658" stroke-width="3"/></svg><small>'+m(low)+' to '+m(high)+' · most recent on the right</small>'
   }
   $('statistics').innerHTML+=html
   $('rows').replaceChildren()
   const more=document.createElement('button')
-  more.textContent='Vis flere'
+  more.textContent='Show More'
   let n=0
   function page(){
     more.remove()
@@ -186,7 +205,7 @@ function historyView(){
       const row=document.createElement('details')
       row.className='card'
       row.innerHTML='<summary>'+clubs[r.virtual].name+' · '+r.shape+' <span>'+m(r.carry)+'</span><br><small>'+
-        new Date(r.date).toLocaleString('da-DK')+' · '+sources[r.source]+'</small></summary>'+detailed(r)
+        new Date(r.date).toLocaleString('en-GB')+' · '+sources[r.source]+'</small></summary>'+detailed(r)
       $('rows').append(row)
     }
     n+=25
@@ -195,21 +214,24 @@ function historyView(){
   more.onclick=page;page()
 }
 $('filter').onchange=$('clubFilter').onchange=historyView
-$('export').onclick=()=>json({schema:'fairwaylab-shots-v1',rows},'FairwayLab-slagbog')
+$('export').onclick=()=>json({schema:'fairwaylab-shots-v1',rows},'FairwayLab-shot-history')
 $('import').onclick=()=>$('dataFile').click()
 $('dataFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value=''
   if(!file)return
   try{
-    if(file.size>5000000)throw Error('Filen må højst fylde 5 MB.')
+    if(file.size>5000000)throw Error('Choose a file up to 5 MB.')
     const before=rows.length
     rows=importShots(JSON.parse(await file.text()),rows)
-    saveRows();historyView();say((rows.length-before)+' nye slag indlæst.')
-  }catch(err){say(err instanceof SyntaxError?'Filen er ikke gyldig JSON.':err.message)}
+    saveRows();historyView();say(shotCount(rows.length-before)+' imported.')
+  }catch(err){
+    say(err instanceof SyntaxError?'The file is not valid JSON.':
+      err.constructor===Error?err.message:'Could not read the file. Choose a FairwayLab shot history export.')
+  }
 }
 visit('camera')
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
-    $('offline').textContent='Offlineklar'
-  }).catch(()=>{$('offline').textContent='Kun online'})
-}else $('offline').textContent='Kun online'
+    $('offline').textContent='Offline Ready'
+  }).catch(()=>{$('offline').textContent='Online Only'})
+}else $('offline').textContent='Online Only'

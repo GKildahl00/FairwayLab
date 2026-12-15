@@ -1,5 +1,11 @@
 # Ændringer
 
+## Seneste ændringer · 15. december 2026
+
+- Engelsk app, menuer, kameraguide, målefelter, fejlbeskeder og PWA. Meter og km/h er standard. Tidligere valg af mph bevares.
+- Simulatorbegreber og særskilt fysisk og virtuel køllehastighed. Side angives i meter med L eller R ved første landing.
+- Gul tape i demoen, automatisk farveprøve for sandfarvet tape og særskilt lysstyrkegrænse til sort tape. Ny offlinecache.
+
 ## 0.1 · 15. december 2026
 
 - Nyt, selvstændigt Git-projekt med danske skærme, relative moduler, manifest, appikoner, offlinecache og lokal testserver.

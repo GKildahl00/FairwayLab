@@ -4,11 +4,11 @@
 
 15. december 2026 på Windows med Node 24 og Chrome i automatiseret tilstand.
 
-- `node --test tests/*.test.js` kører 13 test med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
+- `node --test tests/*.test.js` kører 16 test med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
 - `node tests/browser.cjs` kræver Playwright til Node og Chrome. Det er en valgfri udviklingsafhængighed. Uden `FAIRWAYLAB_URL` håndterer Playwright anmodninger mod et lokalt, fiktivt HTTPS-domæne i hukommelsen og blokerer service workers. Der er ingen ekstern upload.
 - Chrome med virtuel videokilde leverede i en stikprøve omkring 20 FPS ved 1280 × 720, selv ved et ønske om 240. Det er en softwarekilde. Tallet beskriver ingen smartphone.
-- En genereret markør bevægede sig i demoen fremad med 2 m/s, og brugerfladen viste 7,2 km/t. Ideelle punkter ved 35 m/s blev afvist ved 60 FPS og godkendt ved 240 FPS. Det tester kode og grænser under kontrollerede forhold.
-- Browserforløbet øver demo, frame-trin, PNG, virtuelt kamera, seks tryk, kontrolafstand, tidligere kalibrering, stop, simulation, perspektivskift, skift af enhed, separate kilder, genindlæsning og mobilbredder. En kort lokalt genereret WebM passerer videoimport, farveprøve og kalibrering frem til slagbogen. Et syntetisk videostream med to passager registreres automatisk med Driving Range i forgrunden.
+- En genereret markør bevægede sig i demoen fremad med 2 m/s, og brugerfladen viste 7.2 km/h. Ideelle punkter ved 35 m/s blev afvist ved 60 FPS og godkendt ved 240 FPS. Det tester kode og grænser under kontrollerede forhold.
+- Browserforløbet øver demo, frame-trin, PNG, virtuelt kamera, seks tryk, kontrolafstand, tidligere kalibrering, stop, simulation, perspektivskift, skift af enhed, separate kilder, genindlæsning og mobilbredder. En kort lokalt genereret WebM passerer videoimport, farveprøve og kalibrering frem til slagbogen. Videoklippet har sandfarvet tape. Et syntetisk kamerafeed med sort tape og to passager registreres automatisk med Driving Range i forgrunden. Farvetestene dækker også gult, mørkt græs, træfarvede felter og bevægelsesfilteret.
 - Windows-sandkassen afviste loopback-forbindelsen. Offline-testen bruger derfor en isoleret simulering af workerens installation, aktivering, cache og anmodninger under en undermappe. Den beviser ikke, at et fysisk apparat har installeret appen.
 
 ## Hvad billedintervallet alene betyder

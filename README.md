@@ -1,12 +1,12 @@
 # FairwayLab · 0.1
 
-FairwayLab er en dansk, lokal PWA til forsøg med et fysisk golfjern og en virtuel golfbag. Første beslutning er, hvor mange brugbare billeder af tapen din telefon leverer omkring en virtuel bold. Det kan kun en test med din opstilling afgøre.
+FairwayLab er en lokal PWA med engelsk brugerflade og metriske standardenheder til forsøg med et fysisk golfjern og en virtuel golfbag. Første beslutning er, hvor mange brugbare billeder af tapen din telefon leverer omkring en virtuel bold. Det kan kun en test med din opstilling afgøre.
 
-**Status 15. december 2026** · Camera Lab, kalibrering, kontrolleret demo og manuel driving range er implementeret. Ingen fysisk telefon, referencehastighed eller rigtig launch monitor er valideret. Projektet har ingen tilknyttet GitHub-fjernadresse ved levering.
+**Status 15. december 2026** · Camera Lab, kalibrering, kontrolleret demo og manuel driving range er implementeret. Ingen fysisk telefon, referencehastighed eller rigtig launch monitor er valideret. Projektet er knyttet til GitHub. Nye lokale ændringer skal pushes til GitHub, før de kan vises på Pages.
 
 ## Åbn på din telefon via GitHub Pages
 
-Filerne ligger i `C:\code\FairwayLab`. Projektet er sit eget Git-repository med `main` som startgren. Der er intet byggetrin. Vælg én af fremgangsmåderne.
+Filerne ligger i `C:\code\FairwayLab`. Projektet er sit eget Git-repository med `main` som startgren. Der er intet byggetrin. Hvis du allerede har oprettet repositoryet, skal du blot committe ændringerne og vælge **Push origin** i GitHub Desktop. Ved første udgivelse vælger du én af fremgangsmåderne herunder.
 
 **Med GitHub Desktop**
 
@@ -14,7 +14,7 @@ Filerne ligger i `C:\code\FairwayLab`. Projektet er sit eget Git-repository med 
 2. Vælg **Publish repository** med navnet `FairwayLab`. Vælg kun offentlig synlighed, hvis du ønsker at dele koden. Et privat repository kræver en plan, der understøtter Pages til private repositories. Antag at selve Pages-siden kan læses offentligt.
 3. I det nye repository på GitHub vælger du **Settings → Pages → Build and deployment → Deploy from a branch → main → /(root) → Save**. Aktivér **Enforce HTTPS**, når valget findes.
 4. Afvent en vellykket Pages-udgivelse. Åbn linket fra **Settings → Pages** på telefonen. Med brugernavnet GKildahl00 og standarddomæne forventes `https://gkildahl00.github.io/FairwayLab/`. Det er en forventet adresse efter udgivelse.
-5. Se efter **Offlineklar** i stående visning. På iPhone bruger du Safari → Del → Føj til hjemmeskærm → Åbn som webapp. På Android bruger du Chrome → menu → Installér app eller Føj til startskærm. Start appen online én gang fra ikonet. Test derefter genåbning i flytilstand. Operativsystemet styrer startskærmen og kan rydde en lokal cache.
+5. Se efter **Offline Ready** i stående visning. På iPhone bruger du Safari → Del → Føj til hjemmeskærm → Åbn som webapp. På Android bruger du Chrome → menu → Installér app eller Føj til startskærm. Start appen online én gang fra ikonet. Test derefter genåbning i flytilstand. Operativsystemet styrer startskærmen og kan rydde en lokal cache.
 
 **Med PowerShell**
 
@@ -39,19 +39,26 @@ En dobbeltklikket HTML-fil er uegnet til ES-moduler og service workers. Telefone
 
 ## Første afprøvning
 
-1. **Camera Lab → Prøv demo** kører genererede pixels med en kendt hastighed på ca. 7,2 km/t. Demoens billeder behandles i den rigtige detektor. Demoen kan ikke tilføje et slag til slagbogen.
-2. **Indstillinger → Profil** angiver fysisk kølle, hånd, enhed og lyd. Standard er højrehåndet med 4-jern og km/t. **Driving Range** vælger den virtuelle kølle, som også gælder nye slag fra Camera Lab. Standard er 7-jern.
-3. Følg [kalibreringen](CALIBRATION.md) før du bruger dit jern. Vælg **Start kamera** og tillad bagkameraet. Brug **Vælg farve** på den frosne tape. Tryk **Kalibrer** og afsæt seks punkter. Gentag efter enhver flytning, ændring af objektiv eller zoom.
-4. Lav langsomme passager. Se efter den grønne ramme, sporet og seneste sving. **Replay** skifter mellem sidst fundne passage og seneste buffer. Trin ±1 er analyserede billeder. **PNG** gemmer det viste billede med grafik. **Gem testdata** eksporterer valgte spor, mål, indstillinger og tidsstempler til JSON uden billeder.
-5. **Driving Range → Kamera** viser boldflugten for nye godkendte kameraregistreringer. Hold appen i forgrunden. Kameraet fortsætter også på andre faner, indtil du trykker **Stop kamera**. Kameraet frigives, når appen går i baggrunden. Hold skærmen vågen under forsøget.
+1. **Camera Lab → Try Demo** kører genererede pixels med en kendt hastighed på ca. 7.2 km/h. Demoens billeder behandles i den rigtige detektor. Demoen kan ikke tilføje et slag til slagbogen.
+2. **Settings → Profile** angiver fysisk kølle, hånd, enhed og lyd. Standard er højrehåndet med 4-jern og km/h. **Driving Range** vælger den virtuelle kølle, som også gælder nye slag fra Camera Lab. Standard er 7-jern.
+3. Følg [kalibreringen](CALIBRATION.md) før du bruger dit jern. Vælg **Start Camera** og tillad bagkameraet. Start med gul eller sandfarvet tape, vælg **Sample Tape** og tryk midt på tapen i det frosne billede. Sort tape kan også vælges. Tryk **Calibrate** og afsæt seks punkter. Gentag efter enhver flytning, ændring af objektiv eller zoom.
+4. Lav langsomme passager. Se efter den grønne ramme, sporet og seneste sving. **Replay** skifter mellem sidst fundne passage og seneste buffer. Trin ±1 er analyserede billeder. **PNG** gemmer det viste billede med grafik. **Export Test Data** eksporterer valgte spor, mål, indstillinger og tidsstempler til JSON uden billeder.
+5. **Driving Range → Camera** viser boldflugten for nye godkendte kameraregistreringer. Hold appen i forgrunden. Kameraet fortsætter også på andre faner, indtil du trykker **Stop Camera**. Kameraet frigives, når appen går i baggrunden. Hold skærmen vågen under forsøget.
 6. **Driving Range → Simulation** kan bruges uden kamera. Indtast fysisk fart, køllebane og slagflade. Prøv fx 120 km/t, +3° og +1°. Skift virtuel kølle og sammenlign. Bagfra, fra siden og ovenfra bruger samme beregnede bane.
-7. **Slagbog** har separate visninger for kamera, importerede videoer og manuelle simulationer. Eksportér alle slag som JSON. Ved import sammenflettes unikke tidspunkter og boldflugten genberegnes med den installerede model.
+7. **Shot History** har separate visninger for kamera, importerede videoer og manuelle simulationer. Eksportér alle slag som JSON. Ved import sammenflettes unikke tidspunkter og boldflugten genberegnes med den installerede model.
+
+## Sådan læses slagdata
+
+- **Club Speed** er farten på det fysiske jern i måttens plan eller din manuelle indtastning. **Virtual Club Speed** er den omregnede fart med den valgte kølle. Modellen bruger den virtuelle kølles fart sammen med **Smash Factor** til at beregne **Ball Speed**.
+- **Club Path** og **Face Angle** måles i grader i forhold til mållinjen. Positive vinkler peger til højre. **Face to Path** er forskellen mellem de to, beregnet som slagflade minus bane. Med ét mærke står de to slagfladefelter tomme. Modellen antager da, at slagfladen er vinkelret på køllebanen.
+- **Carry** er afstanden til første landing. **Side** viser, hvor langt til venstre (L) eller højre (R) for mållinjen bolden lander. **Total** er afstanden til boldens slutposition. **Marker Offset** i Camera Lab beskriver tapens afstand fra den virtuelle bold ved passagen.
+- [TrackMans oversigt over golfparametre](https://www.trackman.com/blog/40-trackman-parameters) danner grundlag for betegnelserne. FairwayLab estimerer fysisk bevægelse i 2D og simulerer hele boldflugten.
 
 ## Data og opdateringer
 
 - Ingen mikrofontilladelse. Livebilleder og valgte videoer bliver i hukommelsen. Kameraet optager ikke en videofil. PNG-filer kan indeholde private oplysninger fra kamerabilledet.
 - Indstillinger, seneste kamerakalibrering og op til 2.000 kompakte slag gemmes lokalt i browserens lager. Det ældste slag udgår, når grænsen nås. Privat browsing, sletning af webstedsdata og skift mellem domæner eller en app og en browser kan betyde separat eller mistet lager. Eksportér før ændringer.
-- **Testdata** er til fejlsøgning. **Slagbog → Eksportér** er filen til senere import. Afspilning af det samme slag i en video flere gange kan give flere registreringer.
+- **Export Test Data** er til fejlsøgning. **Shot History → Export** er filen til senere import. Afspilning af det samme slag i en video flere gange kan give flere registreringer.
 - Ved udgivelse af ændringer skal versionen i `sw.js` øges. Opdatér også fillisten ved nye moduler. Luk alle gamle vinduer efter første onlineindlæsning og åbn igen. Det nye cachelager aktiveres efter de gamle klienter lukker.
 - [Tekniske valg og kilder](ARCHITECTURE.md) · [Test og acceptkriterier](TESTING.md) · [Udviklingsplan](ROADMAP.md) · [Ændringer](CHANGELOG.md)
 

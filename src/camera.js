@@ -3,10 +3,10 @@ export function diagnostics(video){
   const settings=track?.getSettings?.()||{},caps=track?.getCapabilities?.()||{}
   return {width:video.videoWidth,height:video.videoHeight,fps:settings.frameRate,
     max:caps.frameRate?.max,facing:settings.facingMode,exposure:settings.exposureTime,
-    timing:video.requestVideoFrameCallback?'mediaTime':'currentTime (omtrentlig)'}
+    timing:video.requestVideoFrameCallback?'mediaTime':'currentTime (approx.)'}
 }
 export async function getCamera({resolution,fps}){
-  if(!navigator.mediaDevices?.getUserMedia) throw Error('Kamera kræver HTTPS eller localhost. Åbn i Safari eller Chrome.')
+  if(!navigator.mediaDevices?.getUserMedia) throw Error('Camera access requires HTTPS or localhost. Open FairwayLab in Safari or Chrome.')
   const base={facingMode:{ideal:'environment'},width:{ideal:resolution},height:{ideal:resolution*9/16}}
   let stream
   try{
