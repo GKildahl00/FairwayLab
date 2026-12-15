@@ -1,0 +1,17 @@
+# Ændringer
+
+## 0.1 · 15. december 2026
+
+- Nyt, selvstændigt Git-projekt med danske skærme, relative moduler, manifest, appikoner, offlinecache og lokal testserver.
+- Camera Lab med bagkameraønske, video, syntetisk testscene, FPS og tidsdiagnostik, justerbar farvesporing, bevægelseskrav, markørpar, projektion, afstandskontrol og replay med PNG og JSON.
+- Automatisk passage med afvisningsgrunde, valgfri lyd, lokal slagbog og særskilt manuel simulation.
+- Fysisk og virtuel bag med 15 profiler, deterministisk boldflugt, tre Canvas-visninger, spredning, statistik og JSON-udveksling.
+- Test af moduler, simuleret offlinecache, desktop- og mobilbredder i Chrome, kunstigt kamera og genereret videoklip.
+
+### Kendte begrænsninger
+
+- Ingen validering med fysisk telefon. Ingen GitHub Pages-udgivelse. Offlineopstart i installeret app er uafprøvet.
+- Kræver tydelig farvemarkør. Sporingen følger tapen, ikke hele hovedets kontur. Ingen rekonstruktion af vertikal hastighed eller pålidelig dynamisk slagflade.
+- Sensor, display, lys og browser kan alle begrænse målingen. En helt overset passage kan mangle en afvisningsmeddelelse. Replay rummer kun behandlede billeder.
+- Ydelsen ved varme, hurtig bevægelse eller skjult videofelt er ukendt på mobil. Analysen bruger hovedtråden. Import kræver browserunderstøttet codec og ensartet kendt tidsbase for fart.
+- Loft, træfkvalitet, spin og boldflugt er modeller. Ingen individuelle profiler i brugerfladen endnu. Slagbogens seneste 2.000 poster gemmes lokalt.

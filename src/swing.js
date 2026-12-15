@@ -1,0 +1,41 @@
+import {analyse} from './analysis.js'
+
+export class Swing {
+  constructor(){this.reset()}
+  reset(){
+    this.state='Klar';this.points=[];this.impact=null;this.until=-Infinity
+  }
+  finish(t,zone){
+    const event=analyse(this.points,this.impact,zone)
+    this.state=event.valid?'Registreret':'Afvist'
+    this.until=t+1050;this.impact=null;this.points=[]
+    return event
+  }
+  update(p,t,zone=.075){
+    if(t<this.until) return
+    if(this.until!==-Infinity) this.reset()
+    let last=this.points.at(-1)
+    if(this.impact!==null && (t-this.impact>95 || (last&&t-last.t>55))) return this.finish(t,zone)
+    if(last && (t-last.t>90 || t<=last.t)){this.reset();last=null}
+    if(!p||!Number.isFinite(p.x)) return
+    if(this.impact!==null){
+      this.points.push(p)
+      if(p.x>.05&&this.points.filter(pt=>pt.t>this.impact).length>=2) return this.finish(t,zone)
+      return
+    }
+    if(last&&p.x<last.x-.005){
+      this.state='Tilbagesving';this.points=[]
+    }else if(last&&p.x>last.x+.0003*(t-last.t)){
+      if(last.x<=0&&p.x>0&&this.points.some(pt=>pt.x<-.035)){
+        const ratio=-last.x/(p.x-last.x)
+        const offset=last.y+ratio*(p.y-last.y)
+        if(Math.abs(offset)<=zone && (p.x-last.x)*1000/(t-last.t)>.55){
+          this.impact=last.t+ratio*(t-last.t)
+          this.state='Gennemsving'
+        }else this.state='Uden for zone'
+      }else if(p.x<0) this.state='Nedsving'
+    }else if(Math.hypot(p.x,p.y)<zone) this.state='Ved bolden'
+    this.points.push(p)
+    this.points=this.points.filter(q=>t-q.t<=250)
+  }
+}

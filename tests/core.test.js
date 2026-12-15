@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {calibrate} from '../src/calibration.js'
+import {Vision,sampleHue} from '../src/vision.js'
+import {track} from '../src/tracker.js'
+import {Swing} from '../src/swing.js'
+import {defaults,importShots} from '../src/storage.js'
+import {Metrics} from '../src/camera.js'
+import {demoCal} from '../src/demo.js'
+import {shot} from '../src/game.js'
+import {clubs,delivery} from '../src/clubs.js'
+import {classify} from '../src/classify.js'
+import {statistics} from '../src/stats.js'
+const near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b)
+const p=(x,y)=>({x,y})
+const cal=calibrate(demoCal)
+test('Perspective, known distances, axes, inverse transform',()=>{
+  const spec={width:1,height:.5,points:[p(.2,.2),p(.8,.2),p(.9,.8),p(.1,.8),p(.5,.46),p(.75,.46)]}
+  const {world,image}=calibrate(spec)
+  near(world(spec.points[0]).x,-.5)
+  near(world(spec.points[2]).y-world(spec.points[0]).y,.5)
+  for(const a of spec.points){near(image(world(a)).x,a.x);near(image(world(a)).y,a.y)}
+  const reverse=calibrate({...demoCal,points:[...demoCal.points.slice(0,5),p(.2,.535)]})
+  near(reverse.world(p(.32,.435)).x,.32);near(reverse.world(p(.32,.435)).y,.1)
+})
+test('Reject reversed corners, near-singular input, bad dimensions and short aim',()=>{
+  for(const points of [demoCal.points.toReversed(),Array(6).fill(p(.5,.5)),[...demoCal.points.slice(0,5),p(.52,.536)]])
+    assert.throws(()=>calibrate({...demoCal,points}))
+  assert.throws(()=>calibrate({...demoCal,width:0}))
+})
+function tape(x=40,y=50,col=[255,12,150]){
+  const data=new Uint8ClampedArray(40000)
+  for(let i=x-3;i<=x+3;i++)for(let j=y-2;j<=y+2;j++)data.set(col,4*(j*100+i))
+  return {data,width:100,height:100}
+}
+test('Tape blob, colour wrap, motion gate, no phantom masks',()=>{
+  const v=new Vision(),frame=tape(),det=v.detect(frame,defaults)
+  assert.equal(det.length,1);near(det[0].x,.405);assert.equal(det[0].area,35)
+  assert.ok(Math.abs(sampleHue(frame,.4,.5)-326)<3)
+  assert.throws(()=>sampleHue(frame,.8,.8))
+  assert.equal(v.detect(tape(20,40,[2,105,6]),defaults).length,0)
+  assert.equal(v.detect(tape(50,40,[255,0,4]),{...defaults,color:1}).length,1)
+  const opt={...defaults,motion:true}
+  assert.equal(v.detect(frame,opt).length,0)
+  assert.equal(v.detect(frame,opt).length,0)
+  assert.equal(v.detect(tape(49),opt).length,1)
+  assert.equal(v.detect(frame,{...defaults,tracking:false}).length,0)
+})
+test('Face requires two separated markers. Positive points right of target',()=>{
+  const blob=(x,y)=>({...cal.image(p(x,y)),area:20,score:.9})
+  const a=blob(0,-.03),b=blob(0,.03),options={...defaults,pair:true}
+  near(track([a,b],cal,options,0).face,0)
+  near(track([blob(.006,-.03),blob(-.006,.03)],cal,options,0).face,11.31,.01)
+  assert.equal(track([a,b],cal,defaults,0),null)
+  assert.equal(track([a,blob(0,.08)],cal,options,0),null)
+  assert.equal(track([a],cal,defaults,0).face,null)
+})
+function passage({ms=2,fps=60,angle=0,offset=0,score=.9,start=500,s=new Swing()}={}){
+  const events=[]
+  for(let n=-12;n<=15;n++){
+    const t=start+(n+.45)*1000/fps,d=ms*(t-start)/1000,theta=angle*Math.PI/180
+    const point=Math.abs(d)>.76?null:{t,x:d*Math.cos(theta),y:offset+d*Math.sin(theta),face:1,score}
+    const e=s.update(point,t)
+    if(e)events.push(e)
+  }
+  return events
+}
+test('Time-based speed and path, interpolated impact, multiple swings',()=>{
+  const s=new Swing()
+  for(const start of [500,2200]){
+    const events=passage({ms:4.7,angle:-7.3,start,s})
+    assert.equal(events.length,1)
+    const [e]=events
+    assert.ok(e.valid);near(e.ms,4.7);near(e.path,-7.3);near(e.faceToPath,8.3);near(e.impact,start)
+  }
+})
+test('Sparse fast swing rejected. Sufficiently sampled ideal trace accepted',()=>{
+  assert.equal(passage({ms:35,fps:60})[0].valid,false)
+  const [fast]=passage({ms:35,fps:240})
+  assert.ok(fast.valid);near(fast.ms,35)
+})
+test('A well-sampled slow pass remains measurable at higher frame rates',()=>{
+  for(const ms of [1,2,5])for(const fps of [30,60,120,240]){
+    const [e]=passage({ms,fps})
+    assert.ok(e?.valid,ms+' m/s at '+fps+' FPS')
+    near(e.ms,ms)
+  }
+})
+test('No shots from reverse, off-zone, slow placement, low confidence or stationary samples',()=>{
+  for(const args of [{offset:.16},{ms:-1},{ms:0},{ms:.3},{score:.01}])
+    assert.equal(passage(args).some(e=>e.valid),false)
+})
+test('Camera FPS, processing FPS, missed callbacks and p95 are distinct',()=>{
+  const m=new Metrics()
+  for(let i=0;i<30;i++)m.add({media:i*10,now:i*20,frames:i+(i>10?3:1),dropped:4,cost:3})
+  const r=m.read()
+  near(r.actual,100);near(r.processing,50);near(r.p95,10)
+  assert.equal(r.missed,2);assert.equal(r.dropped,4)
+})
+const input={date:1234,virtual:8,physical:5,ms:38,face:0,path:0,hand:'right',source:'manual',confidence:null}
+test('All 15 club profiles deterministic and plausible at reference effort',()=>{
+  assert.equal(clubs.length,15)
+  const ranges=clubs.map((c,virtual)=>{
+    const args={...input,virtual},a=shot(args)
+    assert.deepEqual(a,shot(args))
+    const {carry,total,apex,time,landing,clubSpeed}=a.record
+    assert.ok(carry>60&&carry<270&&carry<total&&apex>10&&apex<50&&time>3&&landing>20)
+    assert.equal(clubSpeed,c.ref)
+    assert.equal(a.trajectory.at(-1).z,0);assert.ok(a.trajectory.every(q=>q.z>=0))
+    return carry
+  })
+  for(let i=1;i<ranges.length;i++)assert.ok(ranges[i]<ranges[i-1])
+  assert.ok(shot({...input,ms:19,virtual:11}).record.carry<ranges[11]*.58)
+  near(delivery({...input,profile:{5:40,8:34}}).clubSpeed,32.3)
+})
+test('Start and curvature separate, mirrored shape labels, unknown face stays null',()=>{
+  const right=shot({...input,face:4,path:-2}).record,left=shot({...input,face:-4,path:2}).record
+  near(right.offline,-left.offline);assert.ok(right.offline>0)
+  assert.equal(right.shape,'Push Fade');assert.equal(left.shape,'Pull Draw')
+  assert.equal(shot({...input,face:4,path:-2,hand:'left'}).record.shape,'Pull Draw')
+  const unknown=shot({...input,path:4,face:null}).record
+  assert.ok(unknown.faceAssumed);assert.equal(unknown.face,null);near(unknown.axis,0)
+  for(const [direction,axis,label] of [[0,0,'Straight'],[3,0,'Push'],[-3,0,'Pull'],[0,6,'Fade'],[0,-6,'Draw'],[0,30,'Slice'],[0,-30,'Hook'],[3,-5,'Push Draw'],[-3,5,'Pull Fade']])
+    assert.equal(classify({direction,axis},'right'),label)
+})
+test('JSON import recomputes results, deduplicates dates and rejects untrusted input',()=>{
+  const obj={schema:'fairwaylab-shots-v1',rows:[{...input,shape:'<script>',carry:-10}]}
+  const rows=importShots(obj,[])
+  assert.equal(rows[0].shape,'Straight');assert.ok(rows[0].carry>100)
+  assert.deepEqual(importShots(obj,rows),rows)
+  assert.throws(()=>importShots({...obj,rows:[{...input,virtual:15}]},[]))
+  assert.throws(()=>importShots({...obj,rows:[{...input,ms:Infinity}]},[]))
+  near(statistics(rows).deviation,0)
+  assert.equal(statistics(rows).typical,'Straight')
+})

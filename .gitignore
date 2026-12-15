@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+*.mov
+*.mp4
+*.webm
+.DS_Store
+*.log
