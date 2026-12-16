@@ -56,6 +56,11 @@ export class Vision {
   reset(){ this.previous=null }
   detect(frame,{color,tolerance,saturation,minArea,motion,tracking,tapeMode,minBrightness,blackLimit,matOnly},cal){
     const {data,width:w,height:h}=frame, size=w*h
+    // Tape Measure spans both turf and floor. Suppress the stationary floor
+    // before growing blobs, otherwise yellow tape can merge with warm wood.
+    const lane=cal?.mode==='tape'
+    if(lane)matOnly=true
+    const reference=lane&&cal.background?.width===w&&cal.background?.height===h?cal.background.data:null
     if(!tracking||(matOnly&&!cal)){ this.reset();return [] }
     if(this.mask?.length!==size||this.width!==w){
       this.width=w;this.region=null
@@ -73,6 +78,13 @@ export class Vision {
     for(let i=0,j=0;i<size;i++,j+=4){
       if(roi&&!roi[i])continue
       const r=data[j],g=data[j+1],b=data[j+2], hi=Math.max(r,g,b)
+      if(reference){
+        const dr=r-reference[j],dg=g-reference[j+1],db=b-reference[j+2]
+        if(Math.abs(dr)+Math.abs(dg)+Math.abs(db)<55)continue
+        // A passing shaft can darken yellow wood without adding any yellow.
+        // A bright marker should brighten red/green or add yellow relative to blue.
+        if(!black&&color>=25&&color<=75&&Math.max(dr,dg)<5&&dr+dg-2*db<20)continue
+      }
       if(black){
         if(hi>high||!neutral(hi,hi-Math.min(r,g,b)))continue
       }else{

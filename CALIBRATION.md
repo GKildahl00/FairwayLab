@@ -19,13 +19,25 @@ Højt græs i forgrunden kan skjule mærket. Sølvfarvet metal, skygger og samli
 
 Prøv sort tape mod et lyst stykke metal på jernets overside. Tryk midt på tapen med **Sample Tape**. Kontrollér, at der står **Black** under **Tracking**. Du kan også vælge **Settings → Tracking → Tape Type → Black Tape**. Sænk **Max. Brightness** ved falske markeringer i skygger. Hæv værdien lidt, hvis tapen er synlig, men mangler sin ramme. Hvis det mørke skaft, skyggen eller hullet på måtten bliver ved med at forstyrre, så prøv gul tape i stedet.
 
-## Kalibrer seks punkter
+## Målebånd ved siden af måtten
+
+Brug **Tape Measure** med telefonen vinkelret over underlaget. Fastgør den uden for svingområdet. Læg fx 80 cm af målebåndet synligt på langs ved siden af måtten. Hold det uden for det kommende sporingsfelt. Læg det helst i samme højde som det korte græs. Et målebånd på gulvet kan give en skæv målestok, hvis måtten er tyk. Ved lodret kamera 100 cm over gulvet og græs 2 cm højere bliver afstandene ved græsset fx omkring 2 % for store. Et løftet køllehoved øger fejlen.
+
+Hold jernet ude af billedet, når du trykker **Calibrate**. Angiv afstanden mellem to tydelige mærker som **Distance between marks**. Tryk på mærkerne (1 og 2), den virtuelle bold (3) og målet (4). Målestokken kommer fra 1–2. Retningen er uafhængig af målebåndet og følger 3–4. Hold og træk for at justere. Tryk **Save**, fjern målebåndet og kontrollér måttens lange kant med **Check Distance**.
+
+Appen følger en stribe langs mållinjen centreret på bolden. Bredden svarer ved én markør til to gange **Impact Radius**, som standard 15 cm i alt. Længden følger den valgte afstand, begrænset af kameraets udsnit og en lille kantmargen. Brug ensartet lys og kontrollér, at rammerne følger markøren både på græs og over gulvet. Bevægelse af kameraet eller ændret lys gør baggrundsbilledet ubrugeligt. Gentag kalibreringen ved ændringer. Hvis vinklen er skrå, vælg fire fysiske hjørner med **Mat Corners**.
+
+## Kalibrer seks punkter med Mat Corners
+
+På den flade del med kort græs medregnes den sorte stribe. Vender den opad i billedet, måler kanten 1–2 **15 cm** og kanten 2–3 **30 cm**. Er striben til højre, er målene **30 cm** og **15 cm**. Appen advarer, hvis længderne på skærmen tyder på ombyttede mål. Perspektiv kan snyde, så bekræft selv de fysiske mål. Hold, træk og slip for at finjustere hvert punkt med 4× forstørrelse.
+
+Til forsøg ved 35 m/s og 240 FPS er et rektangel med ca. 80 cm langs mållinjen et bedre udgangspunkt. Mål fire faktiske hjørner i samme plan med ensartet baggrund, der skiller sig ud fra tapen. Det lyse trægulv kan selv ligne gul tape. Sørg for, at hele området er synligt, og kontrollér sporingen langsomt. En større indtastet længde for de samme fire fysiske hjørner vil give forkerte hastigheder.
 
 Brug fire tydelige hjørner af et kendt rektangel, fx fire små flade tapeprikker i en anden farve end køllens markør. Mål center til center. Et så stort rektangel som praktisk muligt på samme plane underlag mindsker følsomhed for tastefejl. Et punkt langt uden for rektanglet er en ekstrapolation med større usikkerhed.
 
 - Indtast bredden fra øverste venstre til øverste højre punkt og dybden fra øverste til nederste højre punkt i **cm**. Brug reelle mål langs underlaget.
 - På det frosne billede trykker du øverst venstre, øverst højre, nederst højre, nederst venstre. Femte tryk er det sted, hvor **markørens centrum** skal passere ved virtuelt impact. Det kan være tee-hullet eller en flad prik ved siden af det.
-- Sjette tryk er et punkt mod målet langs den ønskede retning, gerne 30–60 cm fra punkt 5. Pilen skal pege mod målet. Fortryd forkert placerede punkter før du gemmer.
+- Sjette tryk er et punkt mod målet langs den ønskede retning, mindst 8 cm fra punkt 5. Pilen skal pege mod målet. Træk i et forkert placeret punkt før du gemmer.
 - Under **Tracking → Check Distance** vælger du to nye punkter med f.eks. 30 cm kendt afstand. Se værdien og gem den i testdata. Gentag nær kanten. Hvis fejlen overstiger 5 %, kalibrer igen og kontrollér kameravinkel og plan. Denne kontrol måler geometrien, ikke tidsfejl.
 - Appen kræver bekræftelse ved genbrug af gemte punkter. Ens opløsning er ikke garanti for ens udsnit. Genbrug kun punkterne, hvis holder, linse, perspektiv og mål er helt uændrede.
 

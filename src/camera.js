@@ -5,9 +5,15 @@ export function diagnostics(video){
     max:caps.frameRate?.max,facing:settings.facingMode,exposure:settings.exposureTime,
     timing:video.requestVideoFrameCallback?'mediaTime':'currentTime (approx.)'}
 }
-export async function getCamera({resolution,fps}){
+export const highSpeedMin=235 // allow fractional rates such as 239.76 FPS
+
+export async function getCamera({resolution,fps},highSpeed=false){
   if(!navigator.mediaDevices?.getUserMedia) throw Error('Camera access requires HTTPS or localhost. Open FairwayLab in Safari or Chrome.')
   const base={facingMode:{ideal:'environment'},width:{ideal:resolution},height:{ideal:resolution*9/16}}
+  // A separate high-speed request must never silently use the 30 FPS retry.
+  // Resolution is a preference so the browser can pick any compatible format.
+  if(highSpeed)return navigator.mediaDevices.getUserMedia({video:{...base,
+    facingMode:{exact:'environment'},frameRate:{min:highSpeedMin,ideal:240}},audio:false})
   let stream
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{...base,frameRate:{ideal:fps}},audio:false})
@@ -86,14 +92,22 @@ function readTrack(track,accept){
 
 // The video element owns playback. These callbacks only drive analysis.
 // Some browsers expose rVFC but stop calling it or repeat a single mediaTime.
-export function observe(video,consume,onStall){
+export function observe(video,consume,onStall,highSpeed=false){
   const track=video.srcObject?.getVideoTracks()[0]
+  // The compositor can run at 60 Hz even when the track delivers 240 FPS.
+  // For a fast track, prefer the reader while it supplies usable frames.
+  const preferDirect=track&&(highSpeed||track.getSettings?.().frameRate>60)
   let active=true,nativeId,raf,watchdog,lastMedia=-Infinity,lastCapture
   let stopReader,lastDirect,readerStart,readerTried=false
   let lastFrame=performance.now(),lastProgress=lastFrame,clock=video.currentTime
   let presented=0,lastSample=-Infinity,lastFallbackClock,resumeAttempted=false
   const ready=()=>video.readyState>=2&&!video.seeking&&!video.paused&&!track?.muted
   const quality=()=>video.getVideoPlaybackQuality?.()
+  let total=quality()?.totalVideoFrames,directAt=-Infinity
+  function startReader(now){
+    readerTried=true;readerStart=now
+    stopReader=readTrack(track,direct)
+  }
   function direct(frame){
     const now=performance.now(),media=frame.timestamp/1000
     if(!active||!ready()||!Number.isFinite(frame.timestamp))return
@@ -103,8 +117,8 @@ export function observe(video,consume,onStall){
     const previous=lastDirect
     lastDirect=media
     if(previous==null||media<=previous)return
-    lastFrame=now
     consume({media,now,timing:'VideoFrame',approximate:false},frame)
+    lastFrame=lastProgress=directAt=now
   }
   function frame(now,meta){
     if(!active)return
@@ -114,12 +128,13 @@ export function observe(video,consume,onStall){
       presented=meta.presentedFrames
       lastProgress=now
     }
+    if(preferDirect&&now-directAt<450)return
     const capture=meta.captureTime,prevCapture=lastCapture
     lastCapture=capture
     const fresh=Number.isFinite(meta.mediaTime)&&meta.mediaTime!==lastMedia
     const captured=track&&Number.isFinite(capture)&&capture>prevCapture
     if(!fresh&&!captured)return
-    if(stopReader){stopReader();stopReader=null;readerTried=false;lastDirect=null}
+    if(stopReader&&!preferDirect){stopReader();stopReader=null;readerTried=false;lastDirect=null}
     lastFrame=lastProgress=now
     if(fresh)lastMedia=meta.mediaTime
     consume({media:fresh?meta.mediaTime*1000:capture,timing:fresh?'mediaTime':'captureTime',
@@ -136,12 +151,17 @@ export function observe(video,consume,onStall){
     // Wall time can expire a trail or marker pass. Never use it to calculate speed.
     consume({media:track?now:time*1000,now,dropped:quality()?.droppedVideoFrames,approximate:true})
   }
+  if(preferDirect)startReader(performance.now())
   if(typeof video.requestVideoFrameCallback==='function')nativeId=video.requestVideoFrameCallback(frame)
   else raf=requestAnimationFrame(fallback)
   if(track)watchdog=setInterval(()=>{
     const now=performance.now()
     if(document.hidden){lastProgress=now;return}
-    if(ready()&&video.currentTime!==clock)lastProgress=now
+    // A playback counter can prove progress when currentTime stays at zero.
+    // Never use this counter to infer individual frame times.
+    const count=quality()?.totalVideoFrames
+    if(ready()&&(video.currentTime!==clock||count>total))lastProgress=now
+    total=count
     clock=video.currentTime
     // A mobile browser may pause inline playback during a temporary interruption.
     // Try play() once per interruption, without reacting to intentional stop or page hide.
@@ -150,13 +170,11 @@ export function observe(video,consume,onStall){
       resumeAttempted=true
       video.play().catch(()=>{ /* The bounded restart below handles persistent stalls. */ })
     }
+    if(stopReader&&now-Math.max(readerStart,directAt)>1200){
+      stopReader();stopReader=null
+    }
     if(now-lastFrame>=450){
-      if(ready()&&!readerTried){
-        readerTried=true;readerStart=now
-        stopReader=readTrack(track,direct)
-      }else if(stopReader&&now-readerStart>1200){
-        stopReader();stopReader=null
-      }
+      if(ready()&&!readerTried)startReader(now)
       if(raf==null)raf=requestAnimationFrame(fallback)
     }
     if(now-lastProgress>2200){
@@ -168,6 +186,34 @@ export function observe(video,consume,onStall){
     active=false;clearInterval(watchdog);stopReader?.()
     if(nativeId!=null)video.cancelVideoFrameCallback?.(nativeId)
     if(raf!=null)cancelAnimationFrame(raf)
+  }
+}
+
+// Measure completed analysis work against both the frame clock and wall time.
+// The negotiated rate alone cannot pass this check. Reset on a clock change,
+// interrupted analysis or missing timing. Diagnostics never enter swing analysis.
+export class RateCheck{
+  constructor(){this.reset()}
+  reset(){this.result=null;this.first=null;this.previous=null;this.gaps=[]}
+  add({media,now,timing,approximate}){
+    if(approximate||!Number.isFinite(media)||!Number.isFinite(now)){
+      this.reset();return
+    }
+    const prev=this.previous
+    if(prev&&(timing!==prev.timing||media<prev.media||now<prev.now||now-prev.now>500))this.reset()
+    if(this.previous&&media===this.previous.media)return
+    if(this.previous)this.gaps.push(media-this.previous.media)
+    this.previous={media,now,timing}
+    this.first??=this.previous
+    const duration=now-this.first.now
+    if(duration<3000)return
+    const n=this.gaps.length
+    const received=n*1000/(media-this.first.media),processed=n*1000/duration
+    this.gaps.sort((a,b)=>a-b)
+    const p95=this.gaps[Math.ceil(.95*n)-1]
+    this.result={received,processed,p95,timing,duration,frames:n+1,
+      near240:received>=highSpeedMin&&processed>=highSpeedMin&&p95<=5}
+    this.first=this.previous;this.gaps=[]
   }
 }
 

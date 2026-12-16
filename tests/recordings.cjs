@@ -4,6 +4,8 @@ const assert=require('node:assert/strict')
 const path=require('node:path')
 const root=path.resolve(__dirname,'..')
 const url='https://fairwaylab.test/FairwayLab/'
+const extended=process.argv.includes('--extended')
+const tapeMeasure=extended||process.argv.includes('--reference')
 // Original 1280 x 720 frame coordinates. Include the black strip in the measured
 // 30 x 15 cm rectangle. Use the tee hole and aim along the mat to the right.
 const clips=[
@@ -39,17 +41,27 @@ async function check(browser,{name,start,end,points}){
     await click('turfPreset')
     await click('configForm button[type=submit]')
     await click('calibrate')
-    await page.fill('#matW','30')
-    await page.fill('#matH','15')
+    if(tapeMeasure){
+      // The short turf's upper edge is the only known 30 cm reference.
+      // No measuring tape is present in these original recordings.
+      await page.selectOption('#calMethod','tape')
+      await page.fill('#refLength',extended?'80':'30')
+    }else{
+      await page.fill('#matW','30')
+      await page.fill('#matH','15')
+    }
     await page.check('#safe')
     await click('calForm button[type=submit]')
     await page.locator('#step').waitFor()
-    for(const [x,y] of points){
+    // Extrapolate the same scale along the 30 cm edge to exercise tracking
+    // over the floor. This is a sensitivity test, not a second known distance.
+    const ends=(extended?[-25/30,55/30]:[0,1]).map(f=>points[0].map((x,i)=>x+f*(points[1][i]-x)))
+    for(const [x,y] of tapeMeasure?[...ends,points[4],points[5]]:points){
       const box=await page.locator('#ink').boundingBox()
       await page.mouse.click(box.x+x*box.width/1280,box.y+y*box.height/720)
     }
     await click('commit')
-    assert.equal(await page.locator('#calStatus').innerText(),'Calibrated')
+    assert.equal(await page.locator('#calStatus').innerText(),tapeMeasure?'Tape Measure':'Calibrated')
     await page.selectOption('#rate','.0625')
     await page.selectOption('#slow','1')
     await page.locator('#position').evaluate((slider,start)=>{

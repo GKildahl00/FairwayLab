@@ -10,10 +10,11 @@ Browserens ES-moduler, Canvas 2D og almindelig JavaScript gør hele appen statis
 
 | Modul under src | Ansvar og enheder |
 | --- | --- |
-| camera.js | Kameraønsker, diagnostik, videokald og tidsmåling |
+| camera.js, frame-worker.js | Kameraønsker, diagnostik, videokald og tidsstemplede billeder |
+| picker.js | Berøringer, træk, forstørrelse og koordinater i det frosne billede |
 | vision.js | RGBA til farvekomponenter, valgfri bevægelse, kandidater og rektangler |
 | tracker.js | Ét mærke eller valideret par, normaliseret position og valgfri retning |
-| calibration.js | Homografi fra billedbrøker til meter i måttens plan og tilbage |
+| calibration.js | Homografi fra fire hjørner eller målestok fra et kendt linjestykke. Omsætning mellem billede og meter i måttens plan |
 | swing.js | Klar, ved bolden, tilbagesving, nedsving, passage, gennemsving og ventetid |
 | analysis.js | Regression i meter og sekunder, grader, fejlmål og afvisning |
 | lab.js | Billedbehandling, kort buffer og sidste forsøg |
@@ -33,13 +34,15 @@ Kameraet behøver ingen fysik for at producere et godkendt spor. En anden detekt
 
 Vi anmoder om et bagkamera med 240 FPS som et ønske. Der kan også vælges 120, 60 og 30. Browseren kan forhandle en anden frekvens. Hvis det ønskede niveau ikke nås, afprøves en høj minimumsfrekvens inden for det rapporterede maksimum og en lavere ønsket opløsning. Opløsning og FPS er en kombination, og et kapabilitetsmaksimum er ingen garanti. Automatisk søgning efter den mest stabile kombination over længere tid er fremtidigt arbejde.
 
-- **Set** kommer fra `getSettings()`. **Received** er 1000 divideret med gennemsnittet af forskelle i `mediaTime` i ms. Vinduet er højst 60 analyserede billeder. **Processed** bruger callback-uret. Ved ¼ afspilning vil de to tal normalt afvige. **p95** er det 95. percentil af de observerede medieintervaller efter mindst 15 intervaller. Filens tidsbase indgår i omregningen til cm.
+- **Set** kommer fra `getSettings()`. **Received** er 1000 divideret med gennemsnittet af forskelle mellem billedtider i ms. Vinduet er højst 60 analyserede billeder. **Processed** tæller behandlinger pr. sekund på enhedens ur. Der kan være gentagne billeder. **p95** er det 95. percentil efter mindst 15 intervaller. Ved afgrænset sporing beregnes en vejledende øvre fart fra den korteste vej langs mållinjen til områdets indre kant divideret med to p95-intervaller. Modellen forudsætter en punktmarkør i måttens plan og et lige spor. Slør, tab og afskårne markører kan sænke grænsen.
+- **Test 240 FPS** er en særskilt forespørgsel på bagkameraet med mindst 235 FPS og et ønske om 240. De tre sekunders kontrol kræver mindst 235 FPS på både billeduret og det lokale ur samt p95 på højst 5 ms. Grænserne er valgt til diagnostik og validerer hverken sensoreksponering eller svingmåling. En afvisning eller et stop i denne test giver ingen automatisk genstart ved 30 FPS.
 - `requestVideoFrameCallback` følger kompositionen. Et display på 60 Hz kan begrænse callbacks, selv hvis sensoren kan mere. Videoens `presentedFrames` afslører spring mellem callbacks. Afspillerens `droppedVideoFrames` er et andet tal. Begge kan overse sensortab og må ikke lægges sammen. `captureTime` bruges kun, når browseren oplyser den. Analysetiden omfatter kopiering og detektion frem til og med svinganalysen. Overlay og efterfølgende UI er udeladt.
 - Livebilledet er et synligt videoelement med inlineafspilning i samme billedramme som grafikken. Analysen skalerer direkte fra videoen. Et stillbillede kopieres kun ved frysning eller eksport.
-- Ved manglende eller gentagne tidsstempler i ca. et halvt sekund bruges skærmopdateringer til foreløbig markørsporing. Appen udelader modtaget FPS og svinghastighed i denne tilstand. Når medietiden kommer tilbage, nulstilles analysevinduet, så målingen ikke blander to tidskilder.
+- Ved manglende eller gentaget `mediaTime` forsøger livekameraet stigende `captureTime`. Efter ca. et halvt sekund uden brugbare tidsstempler prøves en kopi af kamerasporet med `MediaStreamTrackProcessor` direkte eller i en worker. Ved indstillet frekvens over 60 FPS eller i 240 FPS-testen prioriteres denne mulighed fra start. Pixeldata og tid i mikrosekunder kommer fra samme VideoFrame. Analysevinduet nulstilles ved skift af tidskilde.
+- Uden tidsdata følger skærmopdateringer markøren. PreviewPass kræver mindst tre forskellige positioner, mindst 3,5 cm på hver side og en observation i zonen. Appens ur bruges her kun til at begrænse gamle observationer og gentagelser. En sådan passage kan ses i Replay og giver ingen fart, boldflugt eller historik. Ukendt videotid giver heller ingen slag.
 - En separat kontrol ser efter fremdrift i afspilningsuret, videobilleder eller tidsstempler. Efter ca. 2,2 sekunders stilstand eller 5 sekunders ventetid på afspilning efter kameraadgang prøves én ny forbindelse. Der bruges ingen sammenligning af motivet, så en stillestående måtte ikke i sig selv udløser en genstart.
 - Livebilledet er højst 1280 pixels på den lange side. Analysen er som udgangspunkt 480. I de seneste billeder gemmes højst 96 billeder og omtrent 20 MiB rå pixels per buffer, med mindst otte billeder. Et genkendt forsøg fastholdes særskilt med fire efterfølgende billeder. Ved store kvadratiske analysebilleder kan minimumstallet og efterløbet overskride grænsen. Indhold går tabt ved stop, genindlæsning eller nulstilling af analysen.
-- Billedbehandling og rendering deler hovedtråden. Derfor tegnes kun aktiv slaganimation ved skærmopdateringer. Hvis kameradata viser pres, mål først forskellen ved 320, 480 og 640, og flyt dernæst arbejdet til Worker med ét aktivt billede. `MediaStreamTrackProcessor` er interessant for adgang uden om skærmens opdatering, men browsernes understøttelse og trådkontekst er forskellige.
+- Billedbehandling og rendering deler hovedtråden. Livegrafik tegnes højst hver 15 ms, mens analysen kan tage imod flere billeder. Hvis kameraet er for langsomt, mål først forskellen ved 320, 480 og 640. Ved brug af workeren sender den kun ét aktivt billede ad gangen og springer resten over, så der ikke opbygges en kø.
 
 ### Hvor meget flytter en markør sig?
 
@@ -55,6 +58,10 @@ Forudsat konstant 35 m/s og jævne tidsintervaller. Punkter er det forventede an
 30–60 er forsigtige forsøgsmål for browseren. 120 og 240 skal demonstreres for den konkrete telefon. Højere billedfrekvens hjælper kun, når markøren også er tydelig. iOS' AVFoundation og Androids Camera2 har særlige native formater for høj billedfrekvens. De giver ingen tilsvarende garanti til Safari, Chrome eller en installeret PWA. Filimport med langsom afspilning kan bringe flere kodede billeder gennem skærmens callbacks. Det er ikke en garanteret dekodning af hvert eneste billede.
 
 ## Fra farve til sving
+
+Med målebånd og gul markør kan skygger på træ ligne tapen. Ud over baggrundstesten kræves, at rød eller grøn kanal bliver lysere, eller at den gule komponent stiger i forhold til blå. Filteret gælder kun i målebåndstilstand for de relevante gule nuancer. Bevægelig baggrund og automatisk eksponering er stadig mulige fejlkilder.
+
+Ved **Tape Measure** sættes meter pr. pixel fra afstanden 1–2 i kildebilledet. Punkt 3 er nulpunkt, og vektoren fra 3 til 4 definerer slagretningen. Det giver én ensartet skala under antagelse om lodret kamera og samme plan. Sporingsstriben er centreret på bolden og har en bredde på to gange impact-radius plus eventuel markørafstand ved to markører. Længden følger referencen med afkortning ved billedkant. Før farvesegmentering udelades pixels med en samlet absolut RGB-ændring under 55 fra det frosne billede. Referencebilledet er lokalt i hukommelsen. Ved genbrug af kalibrering tages et nyt referencebillede.
 
 **Sample Tape** bruger et felt på 5 × 5 pixels. For farvet tape bestemmes farvetone samt grænser for lys og mætning. Sort tape genkendes på lav lysstyrke og små forskelle mellem RGB-kanalerne. Bevægelsesfilteret er mere følsomt i sort tilstand. Store områder og meget tynde komponenter fravælges. Fire sammenhængende naboer danner et område. Vi bruger tyngdepunkt, udfyldningsgrad og pixelantal. En konkurrerende stor markør kan udløse afvisning. Rammen følger **tapens synlige område**, ikke hovedets fulde kontur. Et par kræver præcis to kandidater og afstand inden for ±25 %. Den synlige linjes normal vælges nærmest målretningen. Det skøn kan være forkert ved højde, hældning, overlap eller rotation.
 

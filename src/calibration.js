@@ -61,7 +61,43 @@ export function homography(from,to) {
   return ({x,y})=>({x:(a*x+b*y+c)/(g*x+h*y+1),y:(d*x+e*y+f)/(g*x+h*y+1)})
 }
 
-export function calibrate({points,width,height}) {
+// A single known segment sets scale, not perspective. Resolve lengths in
+// source pixels so rotating a phone does not distort the ground-plane axes.
+function tapeCalibration({points,length,format,laneWidth=.15}){
+  const [w,h]=String(format).split('x').map(Number)
+  if(!(w>0&&h>0&&Number.isFinite(w+h))||points.length!==4||
+      !points.every(p=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)||!(length>=.2&&length<=3))
+    throw Error('Mark four points and enter a reference length between 20 and 300 cm.')
+  const [a,b,ball,aim]=points
+  const pixels=(p,q)=>Math.hypot((q.x-p.x)*w,(q.y-p.y)*h)
+  const span=pixels(a,b),target=pixels(ball,aim)
+  if(span<Math.max(w,h)*.15)throw Error('Use two scale marks farther apart in the image.')
+  const mpp=length/span
+  if(target*mpp<.08||target<.05*Math.max(w,h))
+    throw Error('Move point 4 farther along the target line, at least 8 cm from the ball.')
+  const ux=(aim.x-ball.x)*w/target,uy=(aim.y-ball.y)*h/target
+  function world(p){
+    const dx=(p.x-ball.x)*w*mpp,dy=(p.y-ball.y)*h*mpp
+    return {x:dx*ux+dy*uy,y:dy*ux-dx*uy}
+  }
+  function image({x,y}){
+    return {x:ball.x+(x*ux-y*uy)/(w*mpp),y:ball.y+(x*uy+y*ux)/(h*mpp)}
+  }
+  // The reference can lie beside the mat. Move the tracking area to the
+  // target line and clip its measured span to the visible part of that line.
+  const edge=(pos,dir)=>dir===0?Infinity:(dir>0?1-pos:pos)/Math.abs(dir)
+  const extent=sign=>Math.min(length/2,edge(ball.x,sign*ux/(w*mpp)),edge(ball.y,sign*uy/(h*mpp)))
+  const left=-extent(-1),right=extent(1)
+  if(Math.min(-left,right)<.075)throw Error('Move the ball closer to the center of the image.')
+  if(!(laneWidth>=.04&&laneWidth<=1))throw Error('Check the impact radius and marker spacing.')
+  const side=laneWidth/2
+  const corners=[[left,-side],[right,-side],[right,side],[left,side]].map(([x,y])=>image({x,y}))
+  return {mode:'tape',world,image,points:[...corners,ball,aim],width:right-left,height:laneWidth}
+}
+
+export function calibrate(spec) {
+  if(spec.mode==='tape')return tapeCalibration(spec)
+  const {points,width,height}=spec
   if(points.length!==6 || !points.every(p=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)
       || !(width>=0.1&&height>=0.1&&width<=5&&height<=5)) throw Error('Mark six points and enter dimensions between 10 and 500 cm.')
   const corners=points.slice(0,4)

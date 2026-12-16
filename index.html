@@ -74,6 +74,12 @@
           <p>Choose how much the file slows down the original swing. Leave timing unknown if it varies. Playback speed does not affect the measured time.</p>
         </div>
       </div>
+      <div class="card" id="speedCheck">
+        <div><strong id="rateTitle">High-speed camera</strong>
+          <p id="rateDetail">Check live frame timing on the rear camera. No swing required.</p>
+        </div>
+        <button id="test240">Test 240 FPS</button>
+      </div>
       <div id="notice" role="status" hidden></div>
       <div id="samplingHint" hidden>
         <strong id="samplingTitle"></strong>
@@ -162,7 +168,7 @@
   </div>
   <div class="columns"><div class="stack" id="rows"></div><aside class="card pad" id="statistics"></aside></div>
 </section>
-<footer>FairwayLab <span>0.1.3</span> <b>·</b> Processed on your device</footer>
+<footer>FairwayLab <span>0.1.4</span> <b>·</b> Processed on your device</footer>
 </main>
 <dialog id="config">
   <form method="dialog" id="configForm">
@@ -181,9 +187,9 @@
     </div>
     <div id="tracking" hidden>
       <button id="turfPreset" type="button" class="wide">Yellow Tape on Turf</button>
-      <p>Use this preset for a single yellow marker on green turf. It allows for motion blur and excludes the floor. Calibrate the flat part of the mat first. Sample Tape replaces the preset colors.</p>
+      <p>Use this preset for one yellow marker. It allows for motion blur. Sample Tape replaces the preset colors.</p>
       <label class="check"><input id="trackingOn" type="checkbox"> Track tape</label>
-      <label class="check"><input id="matOnly" type="checkbox"> Track only inside the calibrated mat</label>
+      <label class="check"><input id="matOnly" type="checkbox"> Limit tracking to mat in Mat Corners mode</label>
       <label>Tape Type<select id="tapeMode"><option value="color">Colored Tape</option><option value="black">Black Tape</option></select></label>
       <p id="tapeHelp"></p>
       <div class="fields" id="colorFields">
@@ -203,12 +209,20 @@
 </dialog>
 <dialog id="setup">
   <form id="calForm" method="dialog">
-    <div class="row"><h2>Calibrate Mat</h2><button type="button" class="circle" data-dismiss aria-label="Close">×</button></div>
-    <p>Measure a rectangle on a flat surface. Align the long edge of the frame with the target line. Keep the phone, mount and everyone else clear of your swing. Check clearance slowly without a ball.</p>
-    <p>Use the orientation on screen. If a 30 × 15 cm mat appears tall, enter 15 cm across and 30 cm down.</p>
-    <div class="fields"><label>Width (cm) · 1 → 2<input id="matW" placeholder="Left to right" type="number" min="10" max="500" step=".1" required></label><label>Depth (cm) · 2 → 3<input id="matH" placeholder="Top to bottom" type="number" min="10" max="500" step=".1" required></label></div>
+    <div class="row"><h2>Calibrate</h2><button type="button" class="circle" data-dismiss aria-label="Close">×</button></div>
+    <label>Method<select id="calMethod"><option value="mat">Mat Corners</option><option value="tape">Tape Measure</option></select></label>
+    <div id="matSetup">
+      <p>Use the orientation on screen. If a 30 × 15 cm mat appears tall, enter 15 cm across and 30 cm down.</p>
+      <div class="fields"><label>Width (cm) · 1 → 2<input id="matW" placeholder="Left to right" type="number" min="10" max="500" step=".1" required></label><label>Depth (cm) · 2 → 3<input id="matH" placeholder="Top to bottom" type="number" min="10" max="500" step=".1" required></label></div>
+    </div>
+    <div id="tapeSetup" hidden>
+      <p>Use a straight overhead view. Lay a tape measure beside the mat at mat height, outside the swing path. Keep the club out of the frozen image.</p>
+      <label>Distance between marks (cm)<input id="refLength" type="number" min="20" max="300" step=".1" value="80" required disabled></label>
+      <p>This sets the scale and the tracking length around the ball. No perspective correction. Remove the tape measure before swinging.</p>
+    </div>
+    <p>Keep the phone, mount and everyone else clear of the swing. Check clearance slowly without a ball.</p>
     <label class="check"><input type="checkbox" required id="safe"> The swing area is clear and the camera is steady</label>
-    <button type="submit" class="primary wide">Mark 6 Points</button>
+    <button id="mark" type="submit" class="primary wide">Mark 6 Points</button>
     <button type="button" id="restore" class="wide" hidden>Reuse Points for This Setup</button>
   </form>
 </dialog>

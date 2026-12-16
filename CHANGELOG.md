@@ -1,5 +1,19 @@
 # Ændringer
 
+## 0.1.4 · Test af 240 FPS
+
+- Tape Measure bruger to kendte mærker og to punkter til bold og mål. Baggrunden fra kalibreringen hjælper med at udelukke gulvet. Billedet gemmes kun i hukommelsen.
+- Camera Lab kan bede om et bagkamera ved mindst 235 FPS og måle, hvad appen behandler over tre sekunder. Resultatet følger med i Export Test Data.
+- Ved hurtige kamerakilder prioriteres tidsstemplede billeder direkte fra kamerasporet. Grafikken opdateres separat. En aktiv billedtæller kan forhindre unødvendig genstart.
+- Flere sporingslængder i samplingstesten. En zone på 30 cm er utilstrækkelig ved 35 m/s selv med 240 FPS.
+
+## 0.1.3 · Tidsstempler og kalibrering på telefonen
+
+- Kameraet afprøver også mellemliggende frekvenser og kan bruge captureTime eller VideoFrame, når medietiden mangler.
+- Camera Lab kan vise en passage i Replay uden hastighed, boldflugt eller lagring, når tidsmåling er utilgængelig.
+- 4× forstørrelse, flytbare punkter, retningspil og mulighed for at bytte om på bredde og dybde, også ved genbrug af kalibrering.
+- Demoens jern går nu mod højre i tilbagesvinget og i en bue gennem bolden mod venstre.
+
 ## 0.1.2 · Video og tracking på måtten
 
 - Tidslinjen bevarer det valgte tidspunkt. Videoimport kan afspilles ved 1/16× på understøttede enheder, og analysen læser direkte fra videoen.

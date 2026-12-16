@@ -94,6 +94,9 @@ p{font-size:14px;line-height:1.6;margin-top:12px}
 #samplingHint{border:1px solid var(--border);background:var(--panel);padding:12px 15px;border-radius:14px;font-size:14px}
 #samplingHint strong{color:var(--lime);font-variant-numeric:tabular-nums}
 #samplingHint p{margin:4px 0 0}
+#speedCheck{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:14px;font-size:14px}
+#speedCheck p{margin-top:3px;font-size:13px}
+#test240{color:var(--lime);padding:0 12px;margin-left:auto}
 #picker,#playback,#filebar{padding:16px;border-top:1px solid var(--border)}
 #picker .actions,#playback .actions+.actions{margin-top:12px;justify-content:flex-end}
 #picker strong{color:var(--lime)}

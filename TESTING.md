@@ -1,4 +1,8 @@
-# Testprotokol · 0.1.2
+# Testprotokol · 0.1.4
+
+## Skærmoptagelse fra iPhone i 0.1.2
+
+Ved ca. 1:05 bevæger jernet sig ned gennem zonen, og **Preview Only · No Frame Timing** er synlig. Ved 1:39 viser **Camera Metrics** 360 × 640, Requested / Set 30 / 30 FPS, Processed 29,9 FPS og tomt Received. Den gamle udgave sprang svingdetektoren over i den tilstand. Skærmoptagelsen kan hverken fastslå kameraets maksimum eller levere de manglende kameratider. Målene i dialogen var 30 × 15 cm. Det stående rektangel i optagelsen kræver 15 × 30 cm.
 
 ## To lokale iPhone-optagelser med gul tape
 
@@ -17,11 +21,26 @@ Kør `node tests/recordings.cjs` fra projektmappen med de to originalfiler i `vi
 
 ## Udført i udviklingsmiljøet
 
+16. december 2026 gav brugerfladens import med 1/16× 32,5 og 59,8 km/h ved de valgte punkter i Mat Corners. Den sidste måling var markeret usikker. `node tests/recordings.cjs` afprøver hver mulig startfase ved at bruge hvert n-te billede fra rækken, også når der mangler en markør. Her er antal godkendte faser ved ubrudt kilde.
+
+| Oprindelig film | 240 FPS | 120 FPS | 60 FPS | 30 FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Første | 1/1 | 2/2 | 0/4 | 0/8 |
+| Anden | 1/1 | 0/2 | 0/4 | 0/8 |
+
+Det isolerer betydningen af færre billeder i netop disse to passager. Det efterligner hverken optagetid pr. billede, yderligere slør eller browserens faktiske livekamera.
+
+`node tests/recordings.cjs --reference` bruger den kendte 30 cm overkant som reference i Tape Measure. På de samme film gav det 32,5 og 59,7 km/h. Det andet spor er stadig usikkert med kun fire punkter. Optagelserne indeholder intet fysisk målebånd, så sammenligningen siger intet om højdefejl ved placering på gulvet.
+
+`node tests/recordings.cjs --extended` forlænger overkanten matematisk til 80 cm ved samme antagne pixelskala. Dermed kan vi undersøge trægulvet på begge sider af måtten. Det er en følsomhedstest. Før filtrering af mørke skygger steg anden hastighed til 73,1 km/h, fordi en skygge blev koblet til sporet. Med filteret gav de to videoer 32,6 og 61,3 km/h baseret på 8 og 4 punkter. Den sidste er fortsat markeret usikker. Ved brug af hvert fjerde billede (60 FPS) fandt detektoren den første passage i 3 af 4 faser og den anden i 0 af 4. Afprøv med et rigtigt målebånd, fast kamera og mindst én uafhængig kontrolafstand.
+
+`node tests/picker.cjs` kontrollerer berøringer, afbrydelse, flytning af alle seks punkter, forstørrelse og afstandskontrol. Et syntetisk stående feed afprøver ombyttede mål samt Tape Measure med 80 cm og en uafhængig kontrol på 30 cm. En passage kan ses i Replay uden tidsdata eller gemt slag. `node tests/live-preview.cjs` dækker også de alternative billedtider i Chrome, en afvist 240 FPS-anmodning og en kilde, der leverer 30 FPS trods minimumskravet. Afprøv WebKit på iPhone separat.
+
 Den særskilte test `node tests/live-preview.cjs` bruger Chrome og Playwright. Den ændrer farve på et syntetisk kamera og aflæser pixels i det synlige billede. Den simulerer gentagne tidsstempler, manglende billedkald, pause og en blokeret videotid. Den kontrollerer også tapevalg, kalibrering, replay, genstart med 30 FPS og oprydning. Det efterligner fejltilstandene i browseren. Testen kræver stadig opfølgning på en rigtig iPhone både fra hjemmeskærmen og i Safari.
 
-15. december 2026 på Windows med Node 24 og Chrome i automatiseret tilstand.
+15.–16. december 2026 på Windows med Node 24 og Chrome i automatiseret tilstand.
 
-- `node --test tests/*.test.js` kører 19 test med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, afgrænsning til måtten, kantfejl, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
+- `node --test tests/*.test.js` kører funktionstest med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, afgrænsning til måtten, kantfejl, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
 - `node tests/browser.cjs` kræver Playwright til Node og Chrome. Det er en valgfri udviklingsafhængighed. Uden `FAIRWAYLAB_URL` håndterer Playwright anmodninger mod et lokalt, fiktivt HTTPS-domæne i hukommelsen og blokerer service workers. Der er ingen ekstern upload.
 - Chrome med virtuel videokilde leverede i en stikprøve omkring 20 FPS ved 1280 × 720, selv ved et ønske om 240. Det er en softwarekilde. Tallet beskriver ingen smartphone.
 - En genereret markør bevægede sig i demoen fremad med 2 m/s, og brugerfladen viste 7.2 km/h. Ideelle punkter ved 35 m/s blev afvist ved 60 FPS og godkendt ved 240 FPS. Det tester kode og grænser under kontrollerede forhold.
@@ -29,6 +48,8 @@ Den særskilte test `node tests/live-preview.cjs` bruger Chrome og Playwright. D
 - Windows-sandkassen afviste loopback-forbindelsen. Offline-testen bruger derfor en isoleret simulering af workerens installation, aktivering, cache og anmodninger under en undermappe. Den beviser ikke, at et fysisk apparat har installeret appen.
 
 ## Hvad billedintervallet alene betyder
+
+Ved 35 m/s og 240 billeder/s godkendte simuleringen med målområdet centreret på bolden 0/100 faser over 30 cm, 95/100 over 60 cm og 100/100 over 80 cm. Disse tre zoner inkluderer sporingsmaskens kantmargen. Der er intet målt fysisk sving i denne sammenligning.
 
 Kør `node tools/sampling.js`. Programmet flytter tidspunktet for impact gennem 100 placeringer i ét billedinterval for hver frekvens og fart. Tabellen viser antal accepterede af 100 ideelle passager over 1,6 m. Markøren følger en ret linje med kendte punkter. Ingen pixels, støj, slør, højdefejl eller tabte billeder indgår. Dette er en grænsetest af detektorens nuværende regler, ikke forventet succesrate på en telefon.
 

@@ -7,7 +7,7 @@ import {fmt,lateral,signedAngle} from '../src/ui.js'
 import {track} from '../src/tracker.js'
 import {Swing,PreviewPass} from '../src/swing.js'
 import {defaults,importShots} from '../src/storage.js'
-import {Metrics,tryFrameRates} from '../src/camera.js'
+import {Metrics,RateCheck,tryFrameRates} from '../src/camera.js'
 import {demoCal,demoPose} from '../src/demo.js'
 import {Lab} from '../src/lab.js'
 import {shot} from '../src/game.js'
@@ -17,6 +17,60 @@ import {statistics} from '../src/stats.js'
 const near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b)
 const p=(x,y)=>({x,y})
 const cal=calibrate(demoCal)
+test('Tape measure beside the mat establishes a pixel scale independent of the target direction',()=>{
+  const spec={mode:'tape',length:.8,format:'360x640',points:[p(.1,.1),p(.1,.9),p(.55,.5),p(.55,.85)]}
+  const c=calibrate(spec)
+  near(c.world(p(.55,.8)).x,.30)
+  near(c.world(p(.55-64/360,.5)).y,.10)
+  near(samplingGuide(c,1000/240).before,.384)
+  const r=calibrate({...spec,points:[...spec.points.slice(0,3),p(.55,.15)]})
+  near(r.world(p(.55,.8)).x,-.30)
+  for(const a of spec.points){near(c.image(c.world(a)).x,a.x);near(c.image(c.world(a)).y,a.y)}
+  assert.throws(()=>calibrate({...spec,length:0}))
+  assert.throws(()=>calibrate({...spec,points:[p(.1,.1),p(.1,.11),...spec.points.slice(2)]}))
+  assert.throws(()=>calibrate({...spec,points:[...spec.points.slice(0,3),p(.55,.51)]}))
+})
+test('Tape Measure rejects stationary wood and finds yellow markers beyond the small mat',()=>{
+  const c=calibrate({mode:'tape',length:.8,format:'100x100',points:[p(.1,.1),p(.9,.1),p(.5,.5),p(.8,.5)]})
+  const floor=[198,147,89],yellow=[255,207,12]
+  c.background=tape(20,50,floor,floor)
+  const vision=new Vision()
+  assert.equal(vision.detect(c.background,yellowOnTurf,c).length,0)
+  assert.equal(vision.detect(tape(20,50,[150,110,66],floor),yellowOnTurf,c).length,0)
+  const marker=vision.detect(tape(20,50,yellow,floor),yellowOnTurf,c)
+  assert.equal(marker.length,1)
+  near(c.world(marker[0]).x,-.295)
+  assert.equal(vision.detect(tape(20,20,yellow,floor),yellowOnTurf,c).length,0)
+})
+test('240 FPS check needs both sustained timing and throughput and resets across sources',()=>{
+  const feed=(mediaFPS,wallFPS)=>{
+    const r=new RateCheck()
+    for(let i=0;i<=wallFPS*3;i++)r.add({media:i*1000/mediaFPS,now:i*1000/wallFPS,timing:'VideoFrame'})
+    return r
+  }
+  const r=feed(240,240)
+  assert.ok(r.result.near240)
+  near(r.result.p95,1000/240)
+  assert.equal(r.result.frames,721)
+  assert.equal(feed(240,60).result.near240,false)
+  assert.equal(feed(60,240).result.near240,false)
+  r.add({media:3010,now:3010,timing:'mediaTime'})
+  assert.equal(r.result,null)
+  const noTiming=feed(240,240)
+  noTiming.add({media:3010,now:3010,approximate:true})
+  assert.equal(noTiming.result,null)
+})
+test('Irregular or repeated timestamps cannot confirm 240 FPS from requested rate alone',()=>{
+  const r=new RateCheck(),stale=new RateCheck()
+  for(let i=0;i<=720;i++){
+    const now=i*1000/240
+    r.add({media:now+i%2*2,now,timing:'VideoFrame'})
+    stale.add({media:0,now,timing:'VideoFrame'})
+  }
+  assert.equal(stale.result,null)
+  near(r.result.received,240)
+  assert.equal(r.result.near240,false)
+})
 test('Portrait mat needs 15 cm across and 30 cm down. Normalized coordinates alone are ambiguous',()=>{
   const points=[p(.44,.4),p(.66,.4),p(.66,.65),p(.44,.65),p(.55,.52),p(.55,.82)]
   assert.ok(likelyRotated({points,width:.30,height:.15},360,640))

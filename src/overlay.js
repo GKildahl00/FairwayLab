@@ -1,4 +1,4 @@
-export function overlay(g,item,cal,points,zone,activeIndex){
+export function overlay(g,item,cal,points,zone,activeIndex,tape=false){
   const w=g.canvas.width,h=g.canvas.height
   const s=points?w/Math.max(1,g.canvas.getBoundingClientRect().width)*.68:w/700
   g.clearRect(0,0,w,h)
@@ -49,9 +49,10 @@ export function overlay(g,item,cal,points,zone,activeIndex){
   }
   if(points){
     g.lineWidth=2.5*s
-    line(points.slice(0,4),lime,points.length>=4)
-    if(points.length===6){
-      const [a,b]=points.slice(4)
+    const n=tape?2:4
+    line(points.slice(0,n),lime,!tape&&points.length>=4)
+    if(points.length===n+2){
+      const [a,b]=points.slice(n)
       line([a,b],'white')
       g.save()
       g.translate((a.x+b.x)*w/2,(a.y+b.y)*h/2)
@@ -62,7 +63,7 @@ export function overlay(g,item,cal,points,zone,activeIndex){
     points.forEach((p,i)=>{
       if(i===activeIndex)circle(p,22,'white')
       circle(p,16,'#061107',true)
-      circle(p,14,i>=4?'white':lime,true)
+      circle(p,14,i>=n?'white':lime,true)
       g.fillStyle='#061107';g.textAlign='center';g.textBaseline='middle'
       g.font='bold '+18*s+'px sans-serif';g.fillText(i+1,p.x*w,p.y*h)
     })

@@ -2,7 +2,7 @@
 
 ## 1. Kamera på rigtig telefon — aktiv
 
-Koden til laboratoriet og referenceforsøgene er klar. Første praktiske leverance er en lille log med telefon, OS, browser, lys, billedmål, ønsket og modtaget FPS, p95, kontrolmål og antal accepterede passager ud af ti. Gem test-JSON fra ét godt og ét dårligt forsøg. Se [TESTING.md](TESTING.md).
+Test først **Test 240 FPS** på iPhone i Safari og fra hjemmeskærmen. Brug **Tape Measure** med 80 cm og kontrollér måttens 30 cm med **Check Distance**. Første praktiske leverance er en lille log med telefon, OS, browser, lys, billedmål, ønsket og modtaget FPS, p95, kontrolmål og antal accepterede passager ud af ti. Gem test-JSON fra ét godt og ét dårligt forsøg. Se [TESTING.md](TESTING.md).
 
 **Beslutning** · Under fire brugbare punkter i hovedparten af passagerne betyder, at den pågældende kombination af hastighed, opløsning og billede ikke bør bruges til fart. Afprøv først belysning, større markør, synsfelt, 640 kontra 1280 og slowmotion. Flere udglattede eller interpolerede punkter er ikke uafhængige observationer.
 
@@ -20,7 +20,7 @@ De tre Canvas-visninger, slaghistorik og statistik kan bruges. Næste forsøg er
 
 ## 5. PWA og udgivelse — afventer ekstern installation
 
-Udgiv fra et nyt GitHub-repository. Bekræft installeret ikon, opstart, kameratilladelse, baggrund, offlinegenstart og opdatering med bevaret historik på iOS og Android. Tilføj CI til Node-test ved gentagne udgivelser. Ingen hemmeligheder eller videoer i repository.
+Projektet ligger på GitHub. Bekræft installeret ikon, opstart, kameratilladelse, baggrund, offlinegenstart og opdatering med bevaret historik på iOS og Android. Tilføj CI til Node-test ved gentagne udgivelser. Ingen hemmeligheder eller videoer i repository.
 
 ## 6. Spil og næste platform
 

@@ -110,10 +110,17 @@ const url='https://fairwaylab.test/FairwayLab/'
     assert.equal(await page.evaluate(()=>window.requests.length),2)
     console.log('PASS missing callbacks keep preview and tape analysis available')
 
-    // Simulate a completely stalled camera clock with no callback or progress.
+    // A counter alone proves playback progress, but cannot time a swing.
     await page.evaluate(()=>{
-      Object.defineProperty(document.getElementById('video'),'currentTime',{configurable:true,get:()=>0})
+      const v=document.getElementById('video')
+      Object.defineProperty(v,'currentTime',{configurable:true,get:()=>0})
+      v.getVideoPlaybackQuality=()=>({totalVideoFrames:Math.floor(performance.now()/33)})
     })
+    await page.waitForTimeout(2550)
+    assert.equal(await page.evaluate(()=>window.requests.length),2)
+    assert.equal(await page.textContent('#actual'),'–')
+    // Simulate a completely stalled camera clock with no callback or progress.
+    await page.evaluate(()=>{document.getElementById('video').getVideoPlaybackQuality=()=>({totalVideoFrames:0})})
     await page.waitForFunction(()=>window.requests.length===3)
     assert.equal(await page.evaluate(()=>window.requests.at(-1)),30)
     await page.waitForFunction(()=>document.querySelector('#info').open)
@@ -124,6 +131,7 @@ const url='https://fairwaylab.test/FairwayLab/'
     await page.locator('#info [data-dismiss]').click()
     await page.evaluate(()=>{
       delete document.getElementById('video').currentTime
+      delete document.getElementById('video').getVideoPlaybackQuality
       window.MediaStreamTrackProcessor=window.directReader
       const clone=MediaStreamTrack.prototype.clone
       MediaStreamTrack.prototype.clone=function(){
@@ -136,7 +144,30 @@ const url='https://fairwaylab.test/FairwayLab/'
     await paint('#1544cc');await visible(2)
     await click('start')
     assert.ok(await page.evaluate(()=>window.analysisTrack.readyState==='ended'&&window.streams.every(s=>!s.active)))
-    assert.deepEqual(errors,[])
     console.log('PASS captureTime, direct VideoFrame timestamps without callbacks and reader cleanup')
+    await page.evaluate(()=>{
+      window.mode='normal'
+      window.getStream=navigator.mediaDevices.getUserMedia
+      navigator.mediaDevices.getUserMedia=async ({video})=>{
+        window.probe=video
+        throw new DOMException('Unsupported','OverconstrainedError')
+      }
+    })
+    await click('test240')
+    assert.deepEqual(await page.evaluate(()=>window.probe.frameRate),{min:235,ideal:240})
+    assert.deepEqual(await page.evaluate(()=>window.probe.facingMode),{exact:'environment'})
+    assert.match(await page.textContent('#rateTitle'),/declined/)
+    assert.equal(await page.textContent('#source'),'Preview')
+    await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.getStream})
+    // The test double ignores the minimum constraint. The real track is 30 FPS.
+    await click('test240')
+    await timing('VideoFrame')
+    await page.waitForFunction(()=>document.querySelector('#rateTitle').textContent.includes('Below target'))
+    assert.match(await page.textContent('#rateDetail'),/VideoFrame/)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1))
+    await click('start')
+    assert.ok(await page.evaluate(()=>window.analysisTrack.readyState==='ended'&&window.streams.every(s=>!s.active)))
+    assert.deepEqual(errors,[])
+    console.log('PASS strict 240 FPS request, direct reader despite active compositor, lower actual rate reported and cleanup')
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})
