@@ -120,7 +120,8 @@ const url=process.env.FAIRWAYLAB_URL||'https://fairwaylab.test/FairwayLab/'
         const t=performance.now()-start
         g.fillStyle='#153e22';g.fillRect(0,0,640,360)
         g.fillStyle='#dfcfb3';g.fillRect(Math.min(560,Math.max(80,t*.4-40))-10,170,20,20)
-        await new Promise(resolve=>setTimeout(resolve,23))
+        // Paint on display ticks so a competing timer cannot alias with captureStream.
+        await new Promise(requestAnimationFrame)
       }
       recorder.stop();await done;stream.getTracks()[0].stop()
       return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()))
@@ -148,12 +149,14 @@ const url=process.env.FAIRWAYLAB_URL||'https://fairwaylab.test/FairwayLab/'
       navigator.mediaDevices.getUserMedia=async()=>{
         const c=document.createElement('canvas');c.width=640;c.height=360
         const g=c.getContext('2d'),stream=c.captureStream(30)
-        const timer=setInterval(()=>{
-          if(!stream.active){clearInterval(timer);return}
+        function paint(){
+          if(!stream.active)return
           const x=Math.min(560,Math.max(80,(performance.now()-(window.swingStart??Infinity))*.4+80))
           g.fillStyle='#153e22';g.fillRect(0,0,640,360)
           g.fillStyle='#212020';g.fillRect(x-10,170,20,20)
-        },25)
+          requestAnimationFrame(paint)
+        }
+        paint()
         return stream
       }
     })

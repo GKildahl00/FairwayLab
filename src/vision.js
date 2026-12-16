@@ -11,7 +11,7 @@ function matMask(points,w,h){
   const mask=new Uint8Array(w*h),corners=points.slice(0,4)
   const center=key=>corners.reduce((sum,p)=>sum+p[key],0)/4
   const cx=center('x'),cy=center('y')
-  const quad=corners.map(p=>({x:(p.x*.98+cx*.02)*w,y:(p.y*.98+cy*.02)*h}))
+  const quad=corners.map(p=>({x:(p.x*.96+cx*.04)*w,y:(p.y*.96+cy*.04)*h}))
   const left=Math.max(0,Math.floor(Math.min(...quad.map(p=>p.x))))
   const right=Math.min(w,Math.ceil(Math.max(...quad.map(p=>p.x))))
   for(let y=0;y<h;y++)for(let x=left;x<right;x++){

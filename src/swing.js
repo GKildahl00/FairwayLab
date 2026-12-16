@@ -26,7 +26,9 @@ export class Swing {
     if(last&&p.x<last.x-.005){
       this.state='Backswing';this.points=[]
     }else if(last&&p.x>last.x+.0003*(t-last.t)){
-      if(last.x<=0&&p.x>0&&this.points.some(pt=>pt.x<-.035)){
+      // Edge fragments can jump from one side of the mat to the other.
+      // They may support a fit, but must never trigger impact or its cooldown.
+      if(last.x<=0&&p.x>0&&!last.clipped&&!p.clipped&&this.points.some(pt=>pt.x<-.035)){
         const ratio=-last.x/(p.x-last.x)
         const offset=last.y+ratio*(p.y-last.y)
         if(Math.abs(offset)<=zone && (p.x-last.x)*1000/(t-last.t)>.55){

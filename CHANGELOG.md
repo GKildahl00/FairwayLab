@@ -1,11 +1,18 @@
 # Ændringer
 
+## 0.1.2 · Video og tracking på måtten
+
+- Tidslinjen bevarer det valgte tidspunkt. Videoimport kan afspilles ved 1/16× på understøttede enheder, og analysen læser direkte fra videoen.
+- Lidt større margen ved måttens kanter. Delvist synlige markører kan ikke længere alene udløse impact og blokere næste sving.
+- Tilføjet lokale test af to videooptagelser og advarsler ved sparsom sporing. 19 automatiske test af funktioner og offlinecache.
+
 ## 0.1.1 · Livekamera
 
 - Kameraet vises direkte i videoelementet. Markører og sporing tegnes ovenpå. Frysning, billeder og replay har fortsat deres egne lærreder.
 - Ved manglende eller gentagne billedtider kan markøren stadig spores. Slagregistrering afventer gyldige tidsstempler.
 - Ved stop i kameraets afspilning prøver appen at genoptage afspilningen. Hvis kameraet fortsat står stille, prøves en enkelt ny forbindelse med 640 pixels og 30 FPS som ønsker.
 - Opdateret offlinecache og browsertest af det synlige kamerabillede. Installation på fysisk iPhone er endnu ikke verificeret.
+- **Yellow Tape on Turf** afgrænser søgningen til den kalibrerede måtte med et bredere farveinterval. Sparsomme eller beskårne målinger får en advarsel i Camera Lab og i historikken.
 
 ## Seneste ændringer · 15. december 2026
 

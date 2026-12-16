@@ -1,8 +1,14 @@
-# FairwayLab · 0.1.1
+# FairwayLab · 0.1.2
 
 FairwayLab er en lokal PWA med engelsk brugerflade og metriske standardenheder til forsøg med et fysisk golfjern og en virtuel golfbag. Første beslutning er, hvor mange brugbare billeder af tapen din telefon leverer omkring en virtuel bold. Det kan kun en test med din opstilling afgøre.
 
 **Status 15. december 2026** · Camera Lab, kalibrering, kontrolleret demo og manuel driving range er implementeret. Ingen fysisk telefon, referencehastighed eller rigtig launch monitor er valideret. Projektet er knyttet til GitHub. Nye lokale ændringer skal pushes til GitHub, før de kan vises på Pages.
+
+## Gul tape på en grøn måtte
+
+Brug **Settings → Tracking → Yellow Tape on Turf → Save Settings**. Vælg **Calibrate**, og angiv bredden og dybden på den flade del. Presettet bruger kun området inden for de fire hjørner. Spring **Sample Tape** over med dette preset, da en prøve på et stillestående jern overskriver farveintervallet til bevægelsesslør.
+
+To lokale iPhone-videoer er testet med 30 × 15 cm inklusive den sorte stribe. Brug **Open Video**, **Video Timing → Real Time** og **Playback Speed → 1/16×** for disse originaler. Se [måleresultater og usikkerheder](TESTING.md). Den fysiske livevisning fra iPhones hjemmeskærm kræver stadig kontrol.
 
 ## Åbn på din telefon via GitHub Pages
 
@@ -53,7 +59,7 @@ Vælg **Start Camera** og bevæg en hånd foran kameraet. Du skal se bevægelsen
 
 Hvis der står **Preview Only · No Frame Timing**, kan du fortsat se livevideo og følge tapen. Hastighed og slagregistrering er sat på pause, indtil telefonen igen leverer brugbare tidsstempler. Hvis afspilningen går helt i stå, prøver appen én gang at genstarte med en lavere opløsning og et ønske om 30 FPS. Kontrollér kalibreringen efter en genstart.
 
-Hvis kameraet stadig fryser fra hjemmeskærmen, så luk appen helt og afprøv samme URL direkte i Safari. Kontrollér versionsnummeret nederst på siden. Hvis der stadig står 0.1 efter udgivelse, så åbn appen med internetforbindelse, luk alle åbne FairwayLab-vinduer og start igen. Den nye version viser 0.1.1.
+Hvis kameraet stadig fryser fra hjemmeskærmen, så luk appen helt og afprøv samme URL direkte i Safari. Kontrollér versionsnummeret nederst på siden. Hvis du ser en ældre version efter udgivelse, så åbn appen med internetforbindelse, luk alle åbne FairwayLab-vinduer og start igen. Den nye version viser 0.1.2.
 
 ## Sådan læses slagdata
 

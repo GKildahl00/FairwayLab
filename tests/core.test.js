@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {calibrate} from '../src/calibration.js'
-import {Vision,sampleTape} from '../src/vision.js'
+import {Vision,sampleTape,yellowOnTurf} from '../src/vision.js'
+import {analyse} from '../src/analysis.js'
 import {fmt,lateral,signedAngle} from '../src/ui.js'
 import {track} from '../src/tracker.js'
 import {Swing} from '../src/swing.js'
@@ -73,6 +74,32 @@ test('Motion gate rejects static wood matching sand tape and static dark objects
     assert.equal(moved.length,1);near(moved[0].x,.625)
   }
 })
+test('Calibrated turf preset excludes wood and keeps a blurred marker when the mat moves',()=>{
+  const v=new Vision(),config={...defaults,...yellowOnTurf}
+  const frame=tape(40,50,[65,82,45],[6,74,50])
+  for(let y=35;y<55;y++)for(let x=70;x<88;x++)frame.data.set([212,164,93],4*(100*y+x))
+  const rect=dx=>calibrate({width:.30,height:.15,
+    points:[p(.18+dx,.29),p(.60+dx,.32),p(.62+dx,.73),p(.16+dx,.71),p(.40+dx,.5),p(.56+dx,.5)]})
+  assert.deepEqual(v.detect(frame,config,null),[])
+  const markers=v.detect(frame,config,rect(0))
+  assert.equal(markers.length,1);near(markers[0].x,.405);assert.equal(markers[0].clipped,false)
+  const shifted=v.detect(frame,config,rect(.24))
+  assert.ok(shifted[0].x>.70);assert.ok(shifted[0].clipped)
+  assert.ok(v.detect(frame,{...config,matOnly:false})[0].area>300)
+})
+test('Cropped markers are excluded when possible, flagged if essential and rejected on both edges',()=>{
+  const points=[-2,-1,1,2].map(n=>({x:n*.04,y:0,t:n*5,score:.95,clipped:false}))
+  const all=analyse(points,0,.075)
+  assert.ok(all.valid&&all.limited)
+  points[0].clipped=true
+  const one=analyse(points,0,.075)
+  assert.ok(one.valid&&one.limited&&one.clipped===1&&one.confidence<all.confidence)
+  points[3].clipped=true
+  assert.equal(analyse(points,0,.075).valid,false)
+  const extra=[-1.5,1.5,1.75].map(n=>({x:n*.04,y:0,t:n*5,score:.95,clipped:false}))
+  const clean=analyse([...points,...extra],0,.075)
+  assert.ok(clean.valid&&!clean.limited);assert.equal(clean.count,5);near(clean.ms,8)
+})
 test('English formatting keeps SI distances and distinguishes left and right',()=>{
   assert.equal(defaults.unit,'km/h');assert.equal(fmt(12.3,1,' m'),'12.3 m')
   assert.equal(lateral(-2.7),'2.7 m L');assert.equal(lateral(3.6),'3.6 m R')
@@ -99,6 +126,15 @@ function passage({ms=2,fps=60,angle=0,offset=0,score=.9,start=500,s=new Swing()}
   }
   return events
 }
+test('Edge fragments cannot trigger impact or block a valid swing immediately afterwards',()=>{
+  const s=new Swing()
+  for(const [t,x] of [[0,-.12],[4,.10],[8,.11]]){
+    s.update({t,x,y:0,clipped:true,score:.8},t)
+    assert.equal(s.impact,null)
+    assert.equal(s.until,-Infinity)
+  }
+  assert.ok(passage({ms:4,s,start:350})[0].valid)
+})
 test('Time-based speed and path, interpolated impact, multiple swings',()=>{
   const s=new Swing()
   for(const start of [500,2200]){

@@ -52,7 +52,7 @@ export function cameraUI(options,onShot,onChange){
   function controls(){
     const idle=source==='idle',demo=source==='demo',active=!idle&&!demo
     $('source').textContent=sources[source]
-    frameBox.classList.toggle('live-preview',source==='camera'&&!pick&&!replay)
+    frameBox.classList.toggle('live-preview',active&&!pick&&!replay)
     $('source').classList.toggle('live',source==='camera')
     $('start').querySelector('span').textContent=active?(source==='file'?'Close Video':'Stop Camera'):'Start Camera'
     $('start').classList.toggle('stop',active)
@@ -163,10 +163,9 @@ export function cameraUI(options,onShot,onChange){
         // Never fit a swing across different clocks.
         reset()
       }
-      if(source==='file')g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
     }
-    // Sample the live video at analysis resolution without repainting the preview.
-    cv.drawImage(source==='camera'?video:g.canvas,0,0,analysis.width,analysis.height)
+    // Sample the video directly. A full-size canvas readback can cost a frame at 240 fps.
+    cv.drawImage(demo?g.canvas:video,0,0,analysis.width,analysis.height)
     const frame=cv.getImageData(0,0,analysis.width,analysis.height)
     const t=stamp.media/(source==='file'?+$('slow').value||1:1)
     const previous=lab.swing.state
@@ -220,7 +219,7 @@ export function cameraUI(options,onShot,onChange){
         objectURL=URL.createObjectURL(file)
         $('slow').value='0'
         video.src=objectURL
-        video.playbackRate=+$('rate').value
+        applyPlaybackSpeed()
       }else{
         const stream=await getCamera(safeMode?{fps:30,resolution:640}:options)
         if(token!==run||document.hidden){
@@ -247,10 +246,7 @@ export function cameraUI(options,onShot,onChange){
       if(info.width&&info.height)size(info.width,info.height)
       controls()
       stopLoop=observe(video,tick,stalled)
-      if(file){
-        video.pause();video.currentTime=0
-        g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
-      }
+      if(file){video.pause();video.currentTime=0}
       notice((safeMode?'Camera restarted with a 30 FPS request. Check calibration. ':'')+
         (info.facing==='user'?'Your browser selected the front camera. ':'')+
         (options.matOnly?'Calibrate the mat to start tracking. Keep the marker inside the rectangle around impact.':
@@ -276,19 +272,33 @@ export function cameraUI(options,onShot,onChange){
   video.onended=()=>{ended=true;controls()}
   video.onseeked=()=>{
     if(source==='file'&&!pick&&!replay){
-      g.drawImage(video,0,0,g.canvas.width,g.canvas.height);readouts(lab.last)
+      readouts(lab.last)
       overlay(ink,null,cal,null,options.zone)
     }
   }
   $('play').onclick=()=>{if(video.paused){if(ended)reset();video.play().catch(fail)}else video.pause()}
-  $('position').oninput=e=>{if(Number.isFinite(video.duration)){video.pause();reset();video.currentTime=e.target.value*video.duration}}
-  $('rate').onchange=e=>{video.playbackRate=+e.target.value}
+  $('position').oninput=e=>{
+    if(!Number.isFinite(video.duration))return
+    // reset() refreshes the slider from the old clock. Capture the user's seek first.
+    const time=+e.target.value*video.duration
+    video.pause();reset();video.currentTime=time
+    readouts()
+  }
+  function applyPlaybackSpeed(){
+    const select=$('rate')
+    try{video.playbackRate=+select.value}
+    catch{
+      select.value=[...select.options].find(o=>+o.value===video.playbackRate)?.value||'1'
+      say('This playback speed is unavailable on your device. Try a faster speed.')
+    }
+  }
+  $('rate').onchange=applyPlaybackSpeed
   $('slow').onchange=()=>{reset();notice('Video timing updated. Replay from just before the swing.')}
   function freeze(){
     playing=source==='file'&&!video.paused
     if(playing)video.pause()
     // Only the explicit still-image tools should cover the native preview.
-    if(source==='camera'){
+    if(source==='camera'||source==='file'){
       g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
       frameBox.classList.remove('live-preview')
     }
@@ -406,7 +416,7 @@ export function cameraUI(options,onShot,onChange){
     const image=document.createElement('canvas')
     image.width=g.canvas.width;image.height=g.canvas.height
     const context=image.getContext('2d')
-    const live=source==='camera'&&!replay&&!pick
+    const live=(source==='camera'||source==='file')&&!replay&&!pick
     context.drawImage(live?video:g.canvas,0,0,image.width,image.height)
     context.drawImage(ink.canvas,0,0)
     image.toBlob(blob=>blob?download(blob,'FairwayLab-'+source+'-'+Date.now()+'.png'):say('Could not save this frame.'))
@@ -422,6 +432,5 @@ export function cameraUI(options,onShot,onChange){
     if(source==='demo')return clear()
     if(source==='idle'){controls();return}
     size(info.width,info.height);reset()
-    if(source==='file')g.drawImage(video,0,0,g.canvas.width,g.canvas.height)
   },fit}
 }

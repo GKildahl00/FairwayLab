@@ -1,4 +1,19 @@
-# Testprotokol · 0.1.1
+# Testprotokol · 0.1.2
+
+## To lokale iPhone-optagelser med gul tape
+
+Der er ét sving pr. fil. Den korte del af måtten måler 30 × 15 cm inklusive den sorte stribe. Hjørnerne er valgt visuelt. Tee-hullet er virtuel bold, og mållinjen peger mod højre langs måttens kant. Begge originale MOV-filer er 1280 × 720 med ca. 240 billeder/s omkring passagen. Tidsstemplerne i disse afsnit følger realtid. Vælg **Real Time**, selv når browseren afspiller langsomt.
+
+En separat gennemgang med Chrome VideoDecoder brugte filernes tidsstempler og FairwayLabs Lab.process ved 480 × 270. Den gennemgik 1.031 og 761 billeder med starttid i de viste tidsintervaller. Med farveprøve fra stillestående tape fandt den oprindelige metode ingen gyldige sving. Med **Yellow Tape on Turf** gav hver fil ét registreret sving uden ekstra passager.
+
+| Optagelse | Ca. tidspunkt | Punkter i beregning | Fart i måttens plan | Bane relativt til mållinjen |
+| --- | ---: | ---: | ---: | ---: |
+| Første | 2,36 s | 6 | 32 km/h | ca. −4° |
+| Anden | 1,71 s | 4 | 59 km/h | ca. 0° |
+
+Den almindelige videoimport i Chrome gav ved 1/16× henholdsvis 32,5 og 60,0 km/h med −3,3° og −0,3°. Den kørsel viste ingen oversprungne eller tabte billeder i de to testvinduer. Det andet sving har kun fire punkter, heraf ét tæt på kanten. Appen viste **Limited tracking data**. Ved ⅛× var der tidligere billedtab og afvisninger. Små ændringer af hjørner og boldplacering kan ændre det målte resultat eller få det afvist. Markørens højde og fysiske hastighed er ukendte. Tracking Confidence er en intern vurdering af sporet. Der er ingen ekstern reference for farten eller vinklen, og én markør giver ingen Face Angle. Optagelsernes billedfrekvens siger intet om browserens livekamera.
+
+Kør `node tests/recordings.cjs` fra projektmappen med de to originalfiler i `videos`, Chrome og Playwright. Testen bruger brugerfladens normale import, kalibrering og tidslinje omkring hvert sving ved 1/16×. Den kontrollerer et enkelt gemt videoslag og ukendt Face Angle. Denne test afhænger af browserens leverede billeder. Hvis et kritisk billede mangler, skal målingen afvises. De lokale MOV-filer ignoreres af Git.
 
 ## Udført i udviklingsmiljøet
 
@@ -6,7 +21,7 @@ Den særskilte test `node tests/live-preview.cjs` bruger Chrome og Playwright. D
 
 15. december 2026 på Windows med Node 24 og Chrome i automatiseret tilstand.
 
-- `node --test tests/*.test.js` kører 16 test med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
+- `node --test tests/*.test.js` kører 19 test med Node uden ekstra pakker. Perspektiv, omvendt retning, ugyldige punkter, farve, bevægelse, markørpar, afgrænsning til måtten, kantfejl, lineære passager, timing, afvisning, fysik, typer, data og offlinecachens filliste er dækket.
 - `node tests/browser.cjs` kræver Playwright til Node og Chrome. Det er en valgfri udviklingsafhængighed. Uden `FAIRWAYLAB_URL` håndterer Playwright anmodninger mod et lokalt, fiktivt HTTPS-domæne i hukommelsen og blokerer service workers. Der er ingen ekstern upload.
 - Chrome med virtuel videokilde leverede i en stikprøve omkring 20 FPS ved 1280 × 720, selv ved et ønske om 240. Det er en softwarekilde. Tallet beskriver ingen smartphone.
 - En genereret markør bevægede sig i demoen fremad med 2 m/s, og brugerfladen viste 7.2 km/h. Ideelle punkter ved 35 m/s blev afvist ved 60 FPS og godkendt ved 240 FPS. Det tester kode og grænser under kontrollerede forhold.
