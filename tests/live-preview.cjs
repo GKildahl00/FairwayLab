@@ -20,11 +20,17 @@ const url='https://fairwaylab.test/FairwayLab/'
     await page.evaluate(()=>{
       const v=document.getElementById('video')
       const request=v.requestVideoFrameCallback.bind(v)
+      window.directReader=window.MediaStreamTrackProcessor
+      window.MediaStreamTrackProcessor=undefined
+      window.Worker=undefined
       window.mode='normal';window.requests=[];window.streams=[]
       v.requestVideoFrameCallback=fn=>{
         if(window.mode==='missing')return 123456
         return request((now,metadata)=>{
-          if(window.mode==='constant')metadata.mediaTime=1
+          if(window.mode==='constant'||window.mode==='capture'){
+            metadata.mediaTime=1
+            metadata.captureTime=window.mode==='capture'?now:undefined
+          }
           fn(now,metadata)
         })
       }
@@ -70,6 +76,9 @@ const url='https://fairwaylab.test/FairwayLab/'
     await paint('#1544cc');await visible(2)
     assert.equal(await page.textContent('#actual'),'–')
     assert.match(await page.textContent('#phase'),/Preview Only/)
+    await page.evaluate(()=>{window.mode='capture'})
+    await timing('captureTime')
+    await page.waitForFunction(()=>parseFloat(document.querySelector('#actual').textContent)>0)
     await page.evaluate(()=>{window.mode='normal'})
     await timing('mediaTime')
     console.log('PASS repeated frame times, native live view and return to precise timing')
@@ -111,7 +120,23 @@ const url='https://fairwaylab.test/FairwayLab/'
     assert.match(await page.textContent('#message'),/Safari/)
     assert.equal(await page.evaluate(()=>window.requests.length),3)
     assert.ok(await page.evaluate(()=>window.streams.every(s=>!s.active)))
-    assert.deepEqual(errors,[])
     console.log('PASS one automatic retry at 30 FPS, Safari guidance and track cleanup')
+    await page.locator('#info [data-dismiss]').click()
+    await page.evaluate(()=>{
+      delete document.getElementById('video').currentTime
+      window.MediaStreamTrackProcessor=window.directReader
+      const clone=MediaStreamTrack.prototype.clone
+      MediaStreamTrack.prototype.clone=function(){
+        return window.analysisTrack=clone.call(this)
+      }
+    })
+    await click('start')
+    await timing('VideoFrame')
+    await page.waitForFunction(()=>parseFloat(document.querySelector('#actual').textContent)>0)
+    await paint('#1544cc');await visible(2)
+    await click('start')
+    assert.ok(await page.evaluate(()=>window.analysisTrack.readyState==='ended'&&window.streams.every(s=>!s.active)))
+    assert.deepEqual(errors,[])
+    console.log('PASS captureTime, direct VideoFrame timestamps without callbacks and reader cleanup')
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

@@ -1,5 +1,15 @@
 // Known synthetic scene. The same pixels go through the detector as a real camera.
-export const demoCal={width:1.28,height:.8,points:[[.1,.1],[.9,.1],[.9,.9],[.1,.9],[.52,.535],[.83,.535]].map(([x,y])=>({x,y}))}
+export const demoCal={width:1.28,height:.8,points:[[.1,.1],[.9,.1],[.9,.9],[.1,.9],[.52,.535],[.21,.535]].map(([x,y])=>({x,y}))}
+// Top-down practice stroke. The shaft turns towards a pivot above the mat.
+// The club accelerates from the top of the backswing, reaching ~2 m/s at impact.
+export function demoPose(time){
+  const ball=demoCal.points[4],address=74,radius=1080
+  const t=time??0
+  const d=t<420?address:t<1120?
+    address+(510-address)*(1-Math.cos((t-420)*Math.PI/700))/2:
+    510*Math.cos(Math.min(1,(t-1120)/1000)*Math.PI)
+  return {x:1280*ball.x+d,y:800*ball.y+Math.sqrt(radius**2-d**2)-radius,angle:-Math.asin(d/radius)}
+}
 let turf
 function surface(){
   const c=document.createElement('canvas')
@@ -27,17 +37,17 @@ function surface(){
   g.fillStyle=shade;g.fillRect(0,0,1280,800)
   return c
 }
-function iron(g,x,y){
-  g.save();g.translate(x,y)
+function iron(g,{x,y,angle}){
+  g.save();g.translate(x,y);g.rotate(angle);g.scale(-.54,.54)
   function metal(x0,x1,colors){
     const fill=g.createLinearGradient(x0,0,x1,0)
     colors.forEach((v,i)=>fill.addColorStop(i/(colors.length-1),v))
     return fill
   }
-  g.save();g.translate(-8,-88);g.rotate(-.53)
+  g.save();g.translate(-8,-88);g.rotate(-.055)
   g.shadowColor='#001608b0';g.shadowBlur=15;g.shadowOffsetX=26;g.shadowOffsetY=16
   g.fillStyle=metal(-16,16,['#263030','#bac9c6','#fff','#82908e','#303b3c','#e4ebe4'])
-  g.fillRect(-15,-740,30,750)
+  g.fillRect(-15,-1100,30,1110)
   g.shadowBlur=0;g.shadowColor='transparent'
   g.fillStyle='#192124';g.fillRect(-16,-130,32,40)
   g.fillStyle='#ccd2c7';g.fillRect(-16,-120,32,3)
@@ -59,21 +69,20 @@ export function paintDemo(g,time=null){
   turf??=surface()
   g.save();g.scale(g.canvas.width/1280,g.canvas.height/800)
   g.drawImage(turf,0,0)
-  const x=time==null?555:time<500?555:time<1250?555-525*(1-Math.cos((time-500)*Math.PI/750))/2:
-    Math.min(1400,30+(time-1250)*1.6)
-  iron(g,x,428+(x-555)**2*.00012)
+  iron(g,demoPose(time))
   g.restore()
 }
 export function guide(g){
   g.save();g.scale(g.canvas.width/1280,g.canvas.height/800)
   g.strokeStyle='#e5ffbdab';g.lineWidth=2.2
   g.setLineDash([12,12]);g.beginPath();g.moveTo(52,428);g.lineTo(1220,428);g.stroke()
-  g.setLineDash([]);g.beginPath();g.moveTo(1197,417);g.lineTo(1220,428);g.lineTo(1197,439);g.stroke()
+  g.setLineDash([]);g.beginPath();g.moveTo(75,417);g.lineTo(52,428);g.lineTo(75,439);g.stroke()
   g.strokeStyle='#c0ff49';g.lineWidth=3
   for(let i=0;i<4;i++){
-    g.save();g.translate(555,428);g.scale(i%2?-1:1,i>=2?-1:1)
+    g.save();g.translate(740,425);g.scale(i%2?-.59:.59,i>=2?-.59:.59)
     g.beginPath();g.moveTo(70,118);g.lineTo(70,156);g.lineTo(32,156);g.stroke();g.restore()
   }
+  g.translate(666,428);g.scale(.58,.58);g.translate(-666,-428)
   g.beginPath();g.arc(666,428,63,0,Math.PI*2);g.strokeStyle='#efffd576';g.lineWidth=1.5;g.stroke()
   g.shadowColor='#001a09ba';g.shadowBlur=12;g.shadowOffsetY=12;g.shadowOffsetX=6
   const ball=g.createRadialGradient(651,407,6,666,428,42)

@@ -1,7 +1,7 @@
 const prefix='fairwaylab-'+self.registration.scope+'-'
-const version=prefix+'v5'
+const version=prefix+'v6'
 const files=['./','./index.html','./manifest.webmanifest','./style.css',
-  ...['app','icons','camera','lab','camera-ui','demo','overlay','calibration','vision','tracker','swing','analysis','clubs','classify','physics','game','stats','storage','ui','render'].map(n=>'./src/'+n+'.js'),
+  ...['app','icons','camera','frame-worker','lab','camera-ui','demo','overlay','picker','calibration','vision','tracker','swing','analysis','clubs','classify','physics','game','stats','storage','ui','render'].map(n=>'./src/'+n+'.js'),
   ...['icon-180','icon-192','icon-512','maskable'].map(n=>'./icons/'+n+'.png')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files.map(f=>new Request(f,{cache:'reload'}))))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

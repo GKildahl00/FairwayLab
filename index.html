@@ -42,6 +42,7 @@
             <canvas id="feed" width="1280" height="800"></canvas>
             <canvas id="ink" width="1280" height="800" aria-label="Camera preview with club tracking and calibration points"></canvas>
           </div>
+          <canvas id="loupe" width="300" height="300" hidden aria-hidden="true"></canvas>
           <div class="hud"><span class="pill" id="source">Preview</span><span id="format"></span></div>
           <div class="bottom"><button id="demo"><i data-icon="play"></i>Try Demo</button><span id="phase" hidden></span><button id="expand" class="circle" aria-label="Toggle full screen"><i data-icon="expand"></i></button></div>
         </div>
@@ -53,6 +54,10 @@
         </div>
         <div id="picker" hidden>
           <strong id="step"></strong><p id="stepInfo"></p>
+          <div id="sizeCheck" hidden>
+            <p class="warn" id="sizeNote"></p>
+            <div class="actions"><button id="keepSize">Keep Size</button><button id="swapSize">Swap Dimensions</button></div>
+          </div>
           <div class="actions"><button id="cancel">Cancel</button><button id="undo">Undo</button><button id="commit" class="primary">Save</button></div>
         </div>
         <div id="playback" hidden>
@@ -70,6 +75,11 @@
         </div>
       </div>
       <div id="notice" role="status" hidden></div>
+      <div id="samplingHint" hidden>
+        <strong id="samplingTitle"></strong>
+        <p id="samplingAdvice"></p>
+        <p class="warn" id="shortTrack" hidden></p>
+      </div>
       <div class="card pad">
         <div class="row"><h2><i data-icon="path"></i>Last Swing</h2><span class="tag" id="eventSource">No Data</span></div>
         <div id="eventData"><p>Start the camera and calibrate your mat, or try a simulated swing in the demo.</p></div>
@@ -92,7 +102,7 @@
         </dl>
         <details><summary>More Camera Details</summary>
           <dl><dt>Reported Maximum</dt><dd id="cap">–</dd><dt>Camera</dt><dd id="facing">–</dd><dt>Exposure</dt><dd id="exposure">–</dd><dt>Latency</dt><dd id="lag">–</dd><dt>Time Source</dt><dd id="timing">–</dd></dl>
-          <p>Received FPS uses video timestamps. Processed FPS uses elapsed time. Skipped callbacks and dropped frames may overlap. The camera sensor does not report its own losses.</p>
+          <p>Received FPS uses frame timestamps. Processed FPS counts analysis passes per second, including possible repeat frames. Skipped callbacks and dropped frames may overlap.</p>
           <p>At 35 m/s, p95 shows how far a clubhead would travel over the 95th percentile of recent frame intervals. A gap over 52 cm across impact invalidates the swing. Exposure shows the raw camera setting when available.</p>
         </details>
       </div>
@@ -152,7 +162,7 @@
   </div>
   <div class="columns"><div class="stack" id="rows"></div><aside class="card pad" id="statistics"></aside></div>
 </section>
-<footer>FairwayLab <span>0.1.2</span> <b>·</b> Processed on your device</footer>
+<footer>FairwayLab <span>0.1.3</span> <b>·</b> Processed on your device</footer>
 </main>
 <dialog id="config">
   <form method="dialog" id="configForm">
@@ -195,7 +205,8 @@
   <form id="calForm" method="dialog">
     <div class="row"><h2>Calibrate Mat</h2><button type="button" class="circle" data-dismiss aria-label="Close">×</button></div>
     <p>Measure a rectangle on a flat surface. Align the long edge of the frame with the target line. Keep the phone, mount and everyone else clear of your swing. Check clearance slowly without a ball.</p>
-    <div class="fields"><label>Width (cm)<input id="matW" placeholder="Left to right" type="number" min="10" max="500" step=".1" required></label><label>Depth (cm)<input id="matH" placeholder="Top to bottom" type="number" min="10" max="500" step=".1" required></label></div>
+    <p>Use the orientation on screen. If a 30 × 15 cm mat appears tall, enter 15 cm across and 30 cm down.</p>
+    <div class="fields"><label>Width (cm) · 1 → 2<input id="matW" placeholder="Left to right" type="number" min="10" max="500" step=".1" required></label><label>Depth (cm) · 2 → 3<input id="matH" placeholder="Top to bottom" type="number" min="10" max="500" step=".1" required></label></div>
     <label class="check"><input type="checkbox" required id="safe"> The swing area is clear and the camera is steady</label>
     <button type="submit" class="primary wide">Mark 6 Points</button>
     <button type="button" id="restore" class="wide" hidden>Reuse Points for This Setup</button>

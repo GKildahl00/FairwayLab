@@ -2,6 +2,44 @@
 export const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y)
 export const cross = (a,b,c) => (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x)
 
+// Compare lengths in actual image pixels. Normalized coordinates alone would
+// turn a portrait frame into a square. Perspective makes this a warning only.
+export function likelyRotated({points,width,height},w,h){
+  if(points.length<4||!w||!h)return false
+  const edges=points.slice(0,4).map((a,i)=>{
+    const b=points[(i+1)%4]
+    return Math.hypot((a.x-b.x)*w,(a.y-b.y)*h)
+  })
+  const ratio=(edges[0]+edges[2])/(edges[1]+edges[3])
+  return ratio>1.3&&height>width*1.3||ratio<1/1.3&&width>height*1.3
+}
+
+// Use the very same inset for detection and for the live sampling guide.
+export function trackingArea(points){
+  const corners=points.slice(0,4)
+  const center=key=>corners.reduce((sum,p)=>sum+p[key],0)/4
+  const cx=center('x'),cy=center('y')
+  return corners.map(p=>({x:p.x*.96+cx*.04,y:p.y*.96+cy*.04}))
+}
+
+// Intersect the actual target line with the tracking polygon in metres.
+// Aim for two frame intervals on BOTH sides of the ball. This is a setup
+// estimate for straight passes on the ground, never a measured club speed.
+export function samplingGuide(cal,p95ms){
+  if(!cal||!(p95ms>0&&Number.isFinite(p95ms)))return null
+  const corners=trackingArea(cal.points).map(cal.world)
+  const edges=[]
+  for(let i=0;i<4;i++){
+    const a=corners[i],b=corners[(i+1)%4]
+    if((a.y>0)!==(b.y>0))edges.push(a.x-a.y*(b.x-a.x)/(b.y-a.y))
+  }
+  if(edges.length!==2)return null
+  const before=-Math.min(...edges),after=Math.max(...edges)
+  const side=Math.max(0,Math.min(before,after))
+  const speed=Math.min(side/2,.36)*1000/p95ms
+  return {before,after,speed}
+}
+
 export function homography(from,to) {
   const m = from.flatMap(({x,y},i) => {
     const {x:u,y:v} = to[i]

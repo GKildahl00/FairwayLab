@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {calibrate} from '../src/calibration.js'
+import {calibrate,samplingGuide,likelyRotated} from '../src/calibration.js'
 import {Vision,sampleTape,yellowOnTurf} from '../src/vision.js'
 import {analyse} from '../src/analysis.js'
 import {fmt,lateral,signedAngle} from '../src/ui.js'
 import {track} from '../src/tracker.js'
-import {Swing} from '../src/swing.js'
+import {Swing,PreviewPass} from '../src/swing.js'
 import {defaults,importShots} from '../src/storage.js'
-import {Metrics} from '../src/camera.js'
-import {demoCal} from '../src/demo.js'
+import {Metrics,tryFrameRates} from '../src/camera.js'
+import {demoCal,demoPose} from '../src/demo.js'
+import {Lab} from '../src/lab.js'
 import {shot} from '../src/game.js'
 import {clubs,delivery} from '../src/clubs.js'
 import {classify} from '../src/classify.js'
@@ -16,6 +17,84 @@ import {statistics} from '../src/stats.js'
 const near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b)
 const p=(x,y)=>({x,y})
 const cal=calibrate(demoCal)
+test('Portrait mat needs 15 cm across and 30 cm down. Normalized coordinates alone are ambiguous',()=>{
+  const points=[p(.44,.4),p(.66,.4),p(.66,.65),p(.44,.65),p(.55,.52),p(.55,.82)]
+  assert.ok(likelyRotated({points,width:.30,height:.15},360,640))
+  assert.ok(!likelyRotated({points,width:.15,height:.30},360,640))
+  assert.ok(!likelyRotated({points,width:.30,height:.15},640,360))
+  assert.ok(!likelyRotated({points,width:.30,height:.30},360,640))
+  near(calibrate({points,width:.15,height:.30}).world(points[5]).x,.36)
+})
+test('Untimed pass requires distinct forward positions, ignores stationary, reverse and off-zone movement',()=>{
+  function run(xs,y=0,dt=33){
+    const detector=new PreviewPass()
+    return xs.filter((x,i)=>detector.update({t:i*dt,x,y,score:.9},i*dt,.075)).length
+  }
+  const xs=[-.10,-.04,0,.04,.08]
+  assert.equal(run(xs),1)
+  assert.equal(run(xs.toReversed()),0)
+  assert.equal(run(xs,.08),0)
+  assert.equal(run(xs,0,120),0)
+  assert.equal(run([-.1,-.1,-.1,.1,.1]),0)
+  assert.equal(run([-.04,-.03,0,0,0]),0)
+})
+test('Untimed passes remain replayable without measuring or saving a shot. Unknown video timing is excluded',()=>{
+  for(const preview of [true,false]){
+    const lab=new Lab()
+    for(const [i,x] of [58,55,52,49,46,43].entries()){
+      const t=i*33
+      const row=lab.process(tape(x,53),{media:t,now:t,approximate:true},defaults,cal,t,performance.now(),false,preview)
+      assert.equal(row.event,null)
+    }
+    assert.equal(lab.saved.filter(r=>r.pass).length,preview?1:0)
+    assert.equal(lab.metrics.read().actual,null)
+  }
+})
+test('Demo backs away to the right, accelerates and crosses the ball towards the left',()=>{
+  const [address,top,before,impact,after,finish]=[0,1120,1600,1620,1640,2120].map(demoPose)
+  assert.ok(top.x>address.x&&address.x>before.x&&before.x>impact.x&&impact.x>after.x&&after.x>finish.x)
+  assert.ok(top.y<impact.y&&finish.y<impact.y)
+  const position=p=>cal.world({x:p.x/1280,y:p.y/800})
+  near(position(impact).x,0);near(position(impact).y,0)
+  assert.ok(position(before).x<0&&position(after).x>0)
+  near((position(after).x-position(before).x)/.04,2,.01)
+})
+test('Sampling guide accounts for mat inset, target direction, ball offset and real frame spacing',()=>{
+  const spec={width:.30,height:.15,points:[p(.1,.1),p(.9,.1),p(.9,.9),p(.1,.9),p(.5,.5),p(.8,.5)]}
+  const center=calibrate(spec)
+  near(samplingGuide(center,1000/30).speed,2.16)
+  near(samplingGuide(center,1000/60).speed,4.32)
+  const reverse=calibrate({...spec,points:[...spec.points.slice(0,4),p(.6,.5),p(.3,.5)]})
+  near(samplingGuide(reverse,20).before,.1065)
+  near(samplingGuide(reverse,20).after,.1815)
+  assert.equal(samplingGuide(center,null),null)
+})
+test('Camera negotiates a supported intermediate rate and keeps a working stream',async()=>{
+  let fps=30
+  const requests=[]
+  const track={
+    getCapabilities:()=>({frameRate:{max:240}}),
+    getSettings:()=>({frameRate:fps}),
+    async applyConstraints({frameRate,width}){
+      requests.push([frameRate.ideal,width.ideal])
+      if(frameRate.ideal>60)throw Error('Unavailable')
+      fps=60
+    }}
+  await tryFrameRates(track,1280,240)
+  assert.equal(fps,60)
+  assert.deepEqual(requests,[[240,1280],[240,640],[120,1280],[120,640],[60,1280]])
+  await tryFrameRates(track,1280,60)
+  assert.equal(requests.length,5)
+})
+test('A single near-ball sighting is diagnostic only and never creates a shot',()=>{
+  const lab=new Lab()
+  lab.process(tape(52,53),{media:0,now:0},defaults,cal,0,performance.now())
+  const after=lab.process(tape(50,40,[8,40,22]),{media:100,now:100},defaults,cal,100,performance.now())
+  assert.equal(lab.brief.count,1)
+  assert.ok(!after.event&&!lab.saved.length)
+  lab.reset()
+  assert.equal(lab.brief,null)
+})
 test('Perspective, known distances, axes, inverse transform',()=>{
   const spec={width:1,height:.5,points:[p(.2,.2),p(.8,.2),p(.9,.8),p(.1,.8),p(.5,.46),p(.75,.46)]}
   const {world,image}=calibrate(spec)

@@ -1,5 +1,6 @@
-export function overlay(g,item,cal,points,zone){
-  const w=g.canvas.width,h=g.canvas.height,s=w/700
+export function overlay(g,item,cal,points,zone,activeIndex){
+  const w=g.canvas.width,h=g.canvas.height
+  const s=points?w/Math.max(1,g.canvas.getBoundingClientRect().width)*.68:w/700
   g.clearRect(0,0,w,h)
   const lime='#c3ff57'
   function circle(p,r,color,fill=false){
@@ -47,12 +48,23 @@ export function overlay(g,item,cal,points,zone){
     }
   }
   if(points){
+    g.lineWidth=2.5*s
     line(points.slice(0,4),lime,points.length>=4)
-    if(points.length>4)line(points.slice(4),'white')
+    if(points.length===6){
+      const [a,b]=points.slice(4)
+      line([a,b],'white')
+      g.save()
+      g.translate((a.x+b.x)*w/2,(a.y+b.y)*h/2)
+      g.rotate(Math.atan2((b.y-a.y)*h,(b.x-a.x)*w))
+      g.beginPath();g.moveTo(-6*s,-8*s);g.lineTo(6*s,0);g.lineTo(-6*s,8*s)
+      g.strokeStyle='white';g.stroke();g.restore()
+    }
     points.forEach((p,i)=>{
-      circle(p,12,i===4?'white':lime,true)
+      if(i===activeIndex)circle(p,22,'white')
+      circle(p,16,'#061107',true)
+      circle(p,14,i>=4?'white':lime,true)
       g.fillStyle='#061107';g.textAlign='center';g.textBaseline='middle'
-      g.font='bold '+15*s+'px sans-serif';g.fillText(i+1,p.x*w,p.y*h)
+      g.font='bold '+18*s+'px sans-serif';g.fillText(i+1,p.x*w,p.y*h)
     })
   }
   g.restore()

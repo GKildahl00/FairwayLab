@@ -1,4 +1,4 @@
-import {cross} from './calibration.js'
+import {cross,trackingArea} from './calibration.js'
 
 // Fast yellow tape blends with dark green turf. Use a wider hue range only
 // inside a calibrated mat, where the surrounding floor cannot match it.
@@ -8,10 +8,8 @@ export const yellowOnTurf={tracking:true,tapeMode:'color',color:65,tolerance:42,
 // Cache the convex quadrilateral in analysis pixels. Keep a small margin
 // inside the four taps so a few pixels of floor cannot dominate the track.
 function matMask(points,w,h){
-  const mask=new Uint8Array(w*h),corners=points.slice(0,4)
-  const center=key=>corners.reduce((sum,p)=>sum+p[key],0)/4
-  const cx=center('x'),cy=center('y')
-  const quad=corners.map(p=>({x:(p.x*.96+cx*.04)*w,y:(p.y*.96+cy*.04)*h}))
+  const mask=new Uint8Array(w*h)
+  const quad=trackingArea(points).map(p=>({x:p.x*w,y:p.y*h}))
   const left=Math.max(0,Math.floor(Math.min(...quad.map(p=>p.x))))
   const right=Math.min(w,Math.ceil(Math.max(...quad.map(p=>p.x))))
   for(let y=0;y<h;y++)for(let x=left;x<right;x++){

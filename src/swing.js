@@ -1,5 +1,30 @@
 import {analyse} from './analysis.js'
 
+// Missing camera timestamps: report only a geometric pass through the zone.
+// Browser time bounds stale observations. It never gives rise to a speed or shot.
+export class PreviewPass {
+  constructor(){this.reset()}
+  reset(){this.path=[];this.until=-Infinity}
+  update(p,now,zone){
+    if(now<this.until)return false
+    this.path=this.path.filter(q=>now-q.t<280)
+    if(!p||p.clipped||!Number.isFinite(p.x)||Math.abs(p.y)>zone||p.score<.55)return false
+    const last=this.path.at(-1)
+    if(last){
+      if(now-last.t>95||p.x<last.x-.005||Math.abs(p.y-last.y)>.05)this.path=[]
+      else if(p.x<last.x+.005)return false // repeated pixels or stationary marker
+    }
+    this.path.push(p)
+    const first=this.path[0]
+    if(this.path.length<3||first.x>-.035||p.x<.035)return false
+    if(!this.path.some(q=>Math.hypot(q.x,q.y)<=zone))return false
+    if(Math.abs(p.y-first.y)>(p.x-first.x)*.7)return false
+    this.path=[]
+    this.until=now+1050
+    return true
+  }
+}
+
 export class Swing {
   constructor(){this.reset()}
   reset(){

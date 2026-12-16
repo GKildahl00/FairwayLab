@@ -20,6 +20,17 @@ async function check(browser,{name,start,end,points}){
       return route.fulfill({path:path.resolve(root,request.slice(url.length)||'index.html')})
     })
     await page.goto(url)
+    // Keep only timestamps and detected points, never a second copy of the pixels.
+    await page.evaluate(async()=>{
+      const {Lab}=await import('./src/lab.js')
+      const process=Lab.prototype.process
+      window.observations=[]
+      Lab.prototype.process=function(...args){
+        const row=process.apply(this,args)
+        if(row.timed&&args[3])window.observations.push({point:row.point,t:row.t})
+        return row
+      }
+    })
     const click=id=>page.locator('#'+id).click()
     await page.setInputFiles('#file',path.join(root,'videos',name))
     await page.waitForFunction(()=>document.querySelector('#source').textContent==='Video'&&document.querySelector('video').paused)
@@ -60,6 +71,25 @@ async function check(browser,{name,start,end,points}){
     assert.equal(shot.face,null,'Only one marker is present')
     assert.ok(shot.ms>0&&Number.isFinite(shot.path))
     if(shot.limited)assert.match(await page.locator('#eventData').innerText(),/Limited tracking data/)
+    const report=await page.evaluate(async()=>{
+      const {Swing}=await import('./src/swing.js')
+      const rows=window.observations
+      if(rows.some((p,i)=>i&&(p.t-rows[i-1].t>5||p.t<=rows[i-1].t)))
+        return 'Frame gaps detected, skipping the rate comparison'
+      // Run every possible sampling phase. This isolates timing from exposure and motion blur.
+      return [1,2,4,8].map(stride=>{
+        let accepted=0
+        for(let phase=0;phase<stride;phase++){
+          const swing=new Swing()
+          for(let i=phase;i<rows.length;i+=stride){
+            const {point,t}=rows[i]
+            if(swing.update(point,t)?.valid){accepted++;break}
+          }
+        }
+        return {fps:240/stride,accepted,phases:stride}
+      })
+    })
+    console.log(name,report)
   }finally{await page.close()}
 }
 ;(async()=>{
