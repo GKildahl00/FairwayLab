@@ -1,7 +1,10 @@
-export function overlay(g,item,cal,points,zone,activeIndex,tape=false){
+import {trackingArea} from './calibration.js'
+
+export function overlay(g,item,cal,points,zone,{activeIndex,tape=false,preview}={}){
   const w=g.canvas.width,h=g.canvas.height
   const s=points?w/Math.max(1,g.canvas.getBoundingClientRect().width)*.68:w/700
-  g.clearRect(0,0,w,h)
+  if(preview)g.drawImage(preview,0,0,w,h)
+  else g.clearRect(0,0,w,h)
   const lime='#c3ff57'
   function circle(p,r,color,fill=false){
     g.beginPath();g.arc(p.x*w,p.y*h,r*s,0,Math.PI*2)
@@ -16,7 +19,7 @@ export function overlay(g,item,cal,points,zone,activeIndex,tape=false){
   if(cal){
     const pts=cal.points
     g.setLineDash([6*s,5*s]);g.lineWidth=1.5*s
-    line(pts.slice(0,4),'#ffffff80',true)
+    line(cal.mode==='tape'?trackingArea(pts):pts.slice(0,4),'#ffffffb0',true)
     const a=pts[4],b=pts[5],angle=Math.atan2((b.y-a.y)*h,(b.x-a.x)*w)
     line([{x:2*a.x-b.x,y:2*a.y-b.y},b],'white')
     g.setLineDash([])

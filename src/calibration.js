@@ -64,9 +64,12 @@ export function homography(from,to) {
 // A narrow hue sample can tolerate a margin for the marker edges. A wide
 // blur preset or black-tape mask would admit extra floor and shadow pixels.
 // The impact radius still applies to the center in Swing and analyse.
-export function trackingWidth({zone,pair,spacing,tapeMode,tolerance}){
+export function trackingWidth({zone,pair,spacing,tapeMode,tolerance,trackingWidthCm}){
   const margin=tapeMode==='color'&&tolerance<=20 ? .03 : 0
-  return 2*(zone/100+margin)+(pair?spacing/1000:0)
+  const automatic=2*(zone/100+margin)+(pair?spacing/1000:0)
+  // Keep the entire impact circle and both markers inside a wider search.
+  // Changing the search mask must never change the metre scale or hit test.
+  return [30,40,50,60].includes(trackingWidthCm)?Math.max(automatic,trackingWidthCm/100):automatic
 }
 
 // A single known segment sets scale, not perspective. Resolve lengths in

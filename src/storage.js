@@ -4,7 +4,7 @@ import {shot} from './game.js'
 export const defaults={physical:5,virtual:8,hand:'right',unit:'km/h',target:150,sound:false,
   fps:240,resolution:1280,analysis:480,color:48,tolerance:17,saturation:22,minArea:6,
   tapeMode:'color',minBrightness:38,blackLimit:22,
-  motion:false,tracking:true,matOnly:false,pair:false,spacing:60,zone:7.5}
+  motion:false,tracking:true,matOnly:false,pair:false,spacing:60,zone:7.5,trackingWidthCm:0}
 const prefix='fairwaylab.v1.'
 export function load(key,fallback){
   try{return JSON.parse(localStorage.getItem(prefix+key))??fallback}catch{return fallback}

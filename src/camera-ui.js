@@ -15,7 +15,7 @@ export function cameraUI(options,onShot,onChange){
   const analysis=document.createElement('canvas'),cv=analysis.getContext('2d',{willReadFrequently:true})
   const copy=document.createElement('canvas'),cp=copy.getContext('2d')
   let source='idle',cal=null,calData=null,info={},stopLoop,objectURL,token=0,opening=false
-  let startupTimer,compatibility=false,highSpeed=false,lastDraw=-Infinity
+  let startupTimer,previewTimer,compatibility=false,highSpeed=false,lastDraw=-Infinity
   const rateCheck=new RateCheck()
   let latest=null
   let pick='',points=[],playing=false,replay=null,lastUI=0,ended=false,remembered=false,check=null,keepSize=false
@@ -88,6 +88,14 @@ export function cameraUI(options,onShot,onChange){
     show('measurement',!!check)
     show('tools',!pick&&!replay)
     show('backgroundTools',active&&cal?.mode==='tape'&&!pick&&!replay)
+    if(cal?.mode==='tape'){
+      const select=$('trackingWidth')
+      const auto=trackingWidth({...options,trackingWidthCm:0})*100
+      select.options[0].textContent='Auto · '+fmt(auto,0,' cm')
+      for(const entry of select.options)entry.disabled=entry.value!=='0'&&+entry.value<auto
+      select.value=String(options.trackingWidthCm>=auto?options.trackingWidthCm:0)
+      $('widthHint').textContent='Impact Radius · '+fmt(options.zone,1,' cm')
+    }
     speedDisplay(lab.last)
     show('picker',!!pick);show('playback',!!replay)
     if(pick||replay)show('samplingHint',false)
@@ -191,6 +199,7 @@ export function cameraUI(options,onShot,onChange){
     if(brief)$('shortTrack').textContent=briefText(brief)
   }
   function briefText(brief){
+    if(brief.edge)return 'Tape cut off near impact. Increase Tracking Width or center the target line.'
     return 'Only '+brief.count+' marker sample'+(brief.count===1?'':'s')+' near the ball. Try a slower pass.'
   }
   function speedDisplay(item){
@@ -214,7 +223,7 @@ export function cameraUI(options,onShot,onChange){
     else if(!cal)note='Calibrate to measure club speed.'
     else if(source==='file'&&!+$('slow').value)note='Set Video Timing to measure speed.'
     else if(source!=='demo'&&!hasTiming())note='Waiting for frame timing. Use Open Video if unavailable.'
-    else if(item?.point?.clipped)note='Marker cut off. Keep the tape inside the tracking area.'
+    else if(item?.point?.clipped)note=cal?.mode==='tape'?'Tape cut off. Try a wider Tracking Width.':'Marker cut off. Keep the tape inside the tracking area.'
     else if(item?.point)note='Tracking tape. Swing through the ball along the arrow.'
     else if(item?.blobs.length)note=cal.mode==='tape'?'Unclear marker. Clear the area and tap Set Background.':'Unclear marker. Check the tape and tracking settings.'
     else note='Waiting for tape. Check that the green box follows it.'
@@ -263,7 +272,7 @@ export function cameraUI(options,onShot,onChange){
     cancelDrag()
     background.width=0
     token++;opening=false;stopLoop?.();stopLoop=null
-    clearTimeout(startupTimer);compatibility=false;highSpeed=false;video.autoplay=false
+    clearTimeout(startupTimer);clearTimeout(previewTimer);compatibility=false;highSpeed=false;video.autoplay=false
     if(video.srcObject)for(const track of video.srcObject.getTracks()){track.onended=null;track.stop()}
     video.pause();video.srcObject=null;video.removeAttribute('src');video.load()
     if(objectURL)URL.revokeObjectURL(objectURL)
@@ -297,7 +306,18 @@ export function cameraUI(options,onShot,onChange){
     if(source==='camera')rateCheck.add({...stamp,now:performance.now()})
     // Analyze every delivered frame. Bound the much slower visible overlay.
     if(!$('camera').hidden&&(source!=='camera'||stamp.now-lastDraw>=15||item.event||item.pass)){
-      overlay(ink,item,cal,null,opts().zone);lastDraw=stamp.now
+      // Some portrait iPhone streams appear inset inside the native player.
+      // Paint the camera and its markers in the same coordinates. Keep the
+      // native preview underneath so it can take over if callbacks stop.
+      const sync=source==='camera'&&cal&&options.tracking&&info.height>info.width
+      overlay(ink,item,cal,null,opts().zone,{preview:sync?(directFrame??video):null})
+      lastDraw=stamp.now
+      if(sync){
+        clearTimeout(previewTimer)
+        previewTimer=setTimeout(()=>{
+          if(!pick&&!replay)ink.clearRect(0,0,ink.canvas.width,ink.canvas.height)
+        },250)
+      }
     }
     if(lab.buffer.length===1)controls()
     if(item.state!==previous&&item.state==='Follow-Through')tone(options,720)
@@ -490,6 +510,16 @@ export function cameraUI(options,onShot,onChange){
     if(cal?.mode!=='tape'||calData.laneWidth===laneWidth())return
     calData={...calData,laneWidth:laneWidth()}
     cal={...calibrate(calData),background:cal.background}
+    if(source==='camera'&&!save('cal',calData))say('The tracking area will only last for this session.')
+  }
+  $('trackingWidth').onchange=e=>{
+    if(cal?.mode!=='tape'||pick||replay)return
+    options.trackingWidthCm=+e.target.value
+    if(!save('settings',options))say('The tracking width will only last for this session.')
+    updateLane()
+    reset()
+    overlay(ink,null,cal,null,options.zone)
+    notice('Tracking area updated. The impact circle stays the same. If the floor lights up, clear the view and tap Set Background.')
   }
   const currentSpec=(draft=points)=>({points:draft,format:info.width+'x'+info.height,
     ...(tapeSetup()?{mode:'tape',length:+$('refLength').value/100,laneWidth:laneWidth()}:
@@ -500,7 +530,7 @@ export function cameraUI(options,onShot,onChange){
     if(tapeSetup()&&draft.length===4){
       try{lane=calibrate(currentSpec(draft))}catch{ /* Validate on Save. */ }
     }
-    overlay(ink,null,lane,pick==='sample'?null:draft,options.zone,index,tapeSetup())
+    overlay(ink,null,lane,pick==='sample'?null:draft,options.zone,{activeIndex:index,tape:tapeSetup()})
   }
   function renderPoints(){
     controls()
@@ -659,5 +689,6 @@ export function cameraUI(options,onShot,onChange){
     if(source==='idle'){controls();showResult();return}
     updateLane()
     size(info.width,info.height);reset()
+    overlay(ink,null,cal,null,options.zone)
   },fit}
 }

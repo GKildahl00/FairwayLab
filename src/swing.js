@@ -54,13 +54,20 @@ export class Swing {
     }else if(last&&p.x>last.x+.0003*(t-last.t)){
       // Edge fragments can jump from one side of the mat to the other.
       // They may support a fit, but must never trigger impact or its cooldown.
-      if(last.x<=0&&p.x>0&&!last.clipped&&!p.clipped&&this.points.some(pt=>pt.x<-.035)){
+      if(last.x<=0&&p.x>0&&this.points.some(pt=>pt.x<-.035)){
         const ratio=-last.x/(p.x-last.x)
         const offset=last.y+ratio*(p.y-last.y)
-        if(Math.abs(offset)<=zone && (p.x-last.x)*1000/(t-last.t)>.55){
+        const moving=(p.x-last.x)*1000/(t-last.t)>.55
+        if(last.clipped||p.clipped){
+          if(moving)this.state='Marker Cut Off'
+        }else if(moving&&Math.abs(offset)<=zone){
           this.impact=last.t+ratio*(t-last.t)
           this.state='Follow-Through'
-        }else this.state='Outside Impact Zone'
+        }else if(moving&&p.x-last.x<=.52&&t-last.t<=55){
+          this.state='Outside Impact Zone'
+          this.points=[p]
+          return {valid:false,reason:'Tape passed outside the impact circle',count:2}
+        }
       }else if(p.x<0) this.state='Downswing'
     }else if(Math.hypot(p.x,p.y)<zone) this.state='Address'
     this.points.push(p)

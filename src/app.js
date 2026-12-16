@@ -60,7 +60,7 @@ function panel(key){
   switchButtons('[data-panel]','panel',key)
   for(const id of ['general','capture','tracking'])show(id,id===key)
 }
-const configIds=Object.keys(defaults).filter(k=>!['target','virtual'].includes(k))
+const configIds=Object.keys(defaults).filter(k=>!['target','virtual','trackingWidthCm'].includes(k))
 const inputFor=k=>$(k==='tracking'?'trackingOn':k)
 function tapeControls(){
   const black=$('tapeMode').value==='black'

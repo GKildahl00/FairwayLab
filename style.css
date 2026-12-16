@@ -50,7 +50,8 @@ h2 i svg{width:21px;height:21px}
 #frame{position:relative;max-width:100%;width:100%;aspect-ratio:1.6}
 canvas{display:block;width:100%}
 #feed,#ink,#video{position:absolute;inset:0;width:100%;height:100%}
-#video{object-fit:contain;pointer-events:none}
+/* fit() already sizes #frame to the camera aspect. Avoid a second inset. */
+#video{object-fit:fill;pointer-events:none}
 #frame.live-preview #feed{display:none}
 #ink{touch-action:pan-y}
 #ink.pick{cursor:crosshair;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
@@ -67,7 +68,7 @@ canvas{display:block;width:100%}
 .pill:before{content:"";height:7px;width:7px;border-radius:50%;background:#c0cdc6}
 .pill.live:before{background:var(--lime);box-shadow:0 0 10px #bbf65866}
 #demo i{color:var(--lime)}
-#clubReadout,#backgroundTools{display:flex;align-items:center;gap:14px;padding:11px 15px;border-top:1px solid var(--border)}
+#clubReadout,#backgroundTools .row{display:flex;align-items:center;gap:14px;padding:11px 15px;border-top:1px solid var(--border)}
 #clubReadout{background:#101715;border-bottom:1px solid var(--border)}
 #clubReadout>div:first-child{min-width:92px;white-space:nowrap;line-height:1.15}
 #clubReadout span{display:block;color:#cad7d1;font-size:12px;font-weight:600}
@@ -75,7 +76,10 @@ canvas{display:block;width:100%}
 #clubUnit{margin-left:3px}
 #clubNote{border-left:1px solid #35443e;padding-left:14px;font-size:13px;line-height:1.4}
 #backgroundTools small{line-height:1.4}
-#setBackground{margin-left:auto;font-size:13px;padding:0 10px}
+#backgroundTools label{margin:0;color:var(--white);font-size:14px}
+#widthHint{display:block;font-weight:400;margin-top:3px}
+#trackingWidth,#setBackground{width:min(48%,148px);flex-shrink:0;margin:0}
+#setBackground{font-size:13px;padding:0 5px;white-space:normal}
 #stage.big+#clubReadout{position:fixed;z-index:11;bottom:calc(70px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(92%,420px);border:1px solid #ffffff30;border-radius:14px;background:#0b1411ee;pointer-events:none}
 .tools{justify-content:space-evenly;padding:9px 5px;gap:2px}
 .tools button{color:#e1e9e5;font-size:14px;padding:0 12px}

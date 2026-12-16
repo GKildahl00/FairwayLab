@@ -26,14 +26,17 @@ export class Lab{
     const point=track(blobs,cal,options,t)
     if(point)this.trail.push({t,...point.p})
     this.trail=this.trail.filter(p=>t-p.t<320)
+    const previousState=this.swing.state
     const event=cal&&timed?this.swing.update(point,t,options.zone/100):null
+    if(cal?.mode==='tape'&&this.swing.state==='Marker Cut Off'&&previousState!==this.swing.state)
+      this.brief={edge:true,t}
     const pass=!!(cal&&!timed&&preview&&this.preview.update(point,t,options.zone/100))
     // A very fast pass can disappear before the state machine sees a crossing.
     // Report sparse sightings separately. Do not invent a crossing or save a shot.
     if(cal&&(timed||preview)&&t>=this.swing.until&&t>=this.preview.until){
       if(this.brief&&t-this.brief.t>6000)this.brief=null
       if(this.burst&&t-this.burst.last>90){
-        if(this.burst.near&&this.burst.count<4)this.brief={count:this.burst.count,t}
+        if(!this.brief?.edge&&this.burst.near&&this.burst.count<4)this.brief={count:this.burst.count,t}
         this.burst=null
       }
       if(point){

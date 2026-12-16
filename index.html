@@ -57,8 +57,20 @@
           <button id="snapshot"><i data-icon="photo"></i>Save Frame</button>
         </div>
         <div id="backgroundTools" hidden>
-          <small id="backgroundHelp">Remove the tape measure and club. Keep the phone still.</small>
-          <button id="setBackground">Set Background</button>
+          <div class="row">
+            <label for="trackingWidth">Tracking Width<small id="widthHint"></small></label>
+            <select id="trackingWidth" aria-describedby="widthHint">
+              <option value="0">Auto</option>
+              <option value="30">30 cm</option>
+              <option value="40">40 cm</option>
+              <option value="50">50 cm</option>
+              <option value="60">60 cm</option>
+            </select>
+          </div>
+          <div class="row">
+            <small id="backgroundHelp">Remove the tape measure and club. Keep the phone still.</small>
+            <button id="setBackground">Set Background</button>
+          </div>
         </div>
         <div id="picker" hidden>
           <strong id="step"></strong><p id="stepInfo"></p>
@@ -176,7 +188,7 @@
   </div>
   <div class="columns"><div class="stack" id="rows"></div><aside class="card pad" id="statistics"></aside></div>
 </section>
-<footer>FairwayLab <span>0.1.5</span> <b>·</b> Processed on your device</footer>
+<footer>FairwayLab <span>0.1.6</span> <b>·</b> Processed on your device</footer>
 </main>
 <dialog id="config">
   <form method="dialog" id="configForm">

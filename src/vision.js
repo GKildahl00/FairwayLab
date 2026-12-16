@@ -128,6 +128,9 @@ export class Vision {
       }
       if(n<minArea||n>maxArea||(motion&&moved/n<.1)) continue
       const bw=x1-x0+1,bh=y1-y0+1
+      // Wide lanes can extend beyond the camera, with no outside ROI pixel
+      // to identify a marker cut off at the edge of the source frame.
+      if(lane&&(x0===0||x1===w-1||y0===0||y1===h-1))clipped=true
       // Narrow slivers along a floorboard can survive a small camera shift.
       if(lane&&Math.max(bw,bh)>10*Math.min(bw,bh))continue
       const fill=n/(bw*bh)
