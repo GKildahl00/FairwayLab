@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {calibrate,samplingGuide,likelyRotated} from '../src/calibration.js'
+import {calibrate,samplingGuide,likelyRotated,trackingWidth} from '../src/calibration.js'
 import {Vision,sampleTape,yellowOnTurf} from '../src/vision.js'
 import {analyse} from '../src/analysis.js'
 import {fmt,lateral,signedAngle} from '../src/ui.js'
@@ -41,6 +41,41 @@ test('Tape Measure rejects stationary wood and finds yellow markers beyond the s
   assert.equal(marker.length,1)
   near(c.world(marker[0]).x,-.295)
   assert.equal(vision.detect(tape(20,20,yellow,floor),yellowOnTurf,c).length,0)
+})
+test('Narrow hue samples get an edge margin without extending the wide turf or shadow masks',()=>{
+  near(trackingWidth({...defaults,...sampleTape(tape(),.4,.5)}),.21)
+  near(trackingWidth({...defaults,...yellowOnTurf}),.15)
+  near(trackingWidth({...defaults,tapeMode:'black'}),.15)
+  near(trackingWidth({...defaults,pair:true,spacing:60}),.27)
+})
+test('A brighter wooden floor cannot steal a 30 FPS pass from sampled yellow tape',()=>{
+  const c=calibrate({mode:'tape',length:.9,format:'100x100',points:[p(.1,.05),p(.1,.95),p(.5,.5),p(.5,.85)]})
+  const floor=[198,147,89],yellow=[233,189,42],dark=[138,103,62]
+  c.background=tape(50,50,dark,dark)
+  const options={...defaults,...sampleTape(tape(50,50,yellow,floor),.5,.5)}
+  const lab=new Lab(),events=[]
+  for(let i=0;i<20;i++){
+    const t=i*1000/30,y=14+(i-5)*9
+    const frame=y>=14&&y<=86?tape(50,y,yellow,floor):tape(50,50,floor,floor)
+    const row=lab.process(frame,{media:t,now:t},options,c,t,performance.now())
+    if(y>=14&&y<=86)near(row.point.x,(y-49.5)/100)
+    else assert.equal(row.point,null)
+    if(row.event)events.push(row.event)
+  }
+  assert.equal(events.length,1)
+  assert.ok(events[0].valid)
+  near(events[0].ms,2.7)
+})
+test('Tape Measure ignores oversized floor patches and slivers while tracking the marker',()=>{
+  const c=calibrate({mode:'tape',length:.8,format:'100x100',points:[p(.1,.1),p(.9,.1),p(.5,.5),p(.8,.5)]})
+  const wood=[193,128,65],yellow=[230,191,44]
+  c.background=tape(50,50,wood,wood)
+  const frame=tape(50,50,yellow,wood)
+  for(let y=44;y<56;y++)for(let x=14;x<34;x++)frame.data.set(yellow,4*(y*100+x))
+  for(let x=60;x<85;x++)frame.data.set(yellow,4*(48*100+x))
+  const markers=new Vision().detect(frame,yellowOnTurf,c)
+  assert.equal(markers.length,1)
+  near(markers[0].x,.505)
 })
 test('240 FPS check needs both sustained timing and throughput and resets across sources',()=>{
   const feed=(mediaFPS,wallFPS)=>{
@@ -281,6 +316,16 @@ test('Sparse fast swing rejected. Sufficiently sampled ideal trace accepted',()=
   assert.equal(passage({ms:35,fps:60})[0].valid,false)
   const [fast]=passage({ms:35,fps:240})
   assert.ok(fast.valid);near(fast.ms,35)
+})
+test('A rejected jump across the floor does not lock out the following swing',()=>{
+  const s=new Swing()
+  s.update({t:0,x:-.4,y:0,score:.8},0)
+  s.update({t:33,x:.4,y:0,score:.8},33)
+  const rejected=s.update(null,132)
+  assert.equal(rejected.valid,false)
+  const [next]=passage({ms:2.6,fps:30,s,start:600})
+  assert.ok(next.valid)
+  near(next.ms,2.6)
 })
 test('A well-sampled slow pass remains measurable at higher frame rates',()=>{
   for(const ms of [1,2,5])for(const fps of [30,60,120,240]){

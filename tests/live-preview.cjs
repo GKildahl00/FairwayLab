@@ -162,7 +162,7 @@ const url='https://fairwaylab.test/FairwayLab/'
     // The test double ignores the minimum constraint. The real track is 30 FPS.
     await click('test240')
     await timing('VideoFrame')
-    await page.waitForFunction(()=>document.querySelector('#rateTitle').textContent.includes('Below target'))
+    await page.waitForFunction(()=>document.querySelector('#rateTitle').textContent.includes('Below 240 FPS target'))
     assert.match(await page.textContent('#rateDetail'),/VideoFrame/)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1))
     await click('start')

@@ -25,7 +25,9 @@ Brug **Tape Measure** med telefonen vinkelret over underlaget. Fastgør den uden
 
 Hold jernet ude af billedet, når du trykker **Calibrate**. Angiv afstanden mellem to tydelige mærker som **Distance between marks**. Tryk på mærkerne (1 og 2), den virtuelle bold (3) og målet (4). Målestokken kommer fra 1–2. Retningen er uafhængig af målebåndet og følger 3–4. Hold og træk for at justere. Tryk **Save**, fjern målebåndet og kontrollér måttens lange kant med **Check Distance**.
 
-Appen følger en stribe langs mållinjen centreret på bolden. Bredden svarer ved én markør til to gange **Impact Radius**, som standard 15 cm i alt. Længden følger den valgte afstand, begrænset af kameraets udsnit og en lille kantmargen. Brug ensartet lys og kontrollér, at rammerne følger markøren både på græs og over gulvet. Bevægelse af kameraet eller ændret lys gør baggrundsbilledet ubrugeligt. Gentag kalibreringen ved ændringer. Hvis vinklen er skrå, vælg fire fysiske hjørner med **Mat Corners**.
+Appen følger en stribe langs mållinjen centreret på bolden. Med en smal farveprøve fra **Sample Tape** er der 3 cm ekstra på hver side, så tapens kanter kan ses. Ved én markør giver det normalt 21 cm i alt. Sort tape og det brede **Yellow Tape on Turf** bruger normalt 15 cm. **Impact Radius** er stadig 7,5 cm som standard. Længden følger den valgte afstand, begrænset af kameraets udsnit og en lille kantmargen. Hvis vinklen er skrå, vælg fire fysiske hjørner med **Mat Corners**.
+
+Når du har fjernet målebåndet, så hold jernet ude af billedet, vent på stabilt lys og tryk **Set Background**. Det opdaterer referencebilledet lokalt og nulstiller sporet, mens punkter og afstand bevares. Gentag ved ændret lys, hvis gulvet får en grøn ramme. Ved en flyttet telefon eller måtte skal du kalibrere igen. Vælg **Sample Tape** med tapen over græsset, og kontrollér, at den grønne ramme sidder på tapen i både startpositionen og under bevægelse. I den seneste stående optagelse peger pilen nedad. Før jernet langsomt fra toppen gennem cirklen mod bunden.
 
 ## Kalibrer seks punkter med Mat Corners
 

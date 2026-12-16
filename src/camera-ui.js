@@ -1,6 +1,6 @@
 import {getCamera,observe,diagnostics,Metrics,RateCheck} from './camera.js'
 import {Lab} from './lab.js'
-import {calibrate,distance,samplingGuide,likelyRotated} from './calibration.js'
+import {calibrate,distance,samplingGuide,likelyRotated,trackingWidth} from './calibration.js'
 import {paintDemo,demoCal,guide} from './demo.js'
 import {sampleTape} from './vision.js'
 import {overlay} from './overlay.js'
@@ -17,6 +17,7 @@ export function cameraUI(options,onShot,onChange){
   let source='idle',cal=null,calData=null,info={},stopLoop,objectURL,token=0,opening=false
   let startupTimer,compatibility=false,highSpeed=false,lastDraw=-Infinity
   const rateCheck=new RateCheck()
+  let latest=null
   let pick='',points=[],playing=false,replay=null,lastUI=0,ended=false,remembered=false,check=null,keepSize=false
   const demoOptions={...defaults,zone:7.5}
   const opts=()=>source==='demo'?demoOptions:options
@@ -30,6 +31,11 @@ export function cameraUI(options,onShot,onChange){
   function backgroundFrame(){
     cv.drawImage(background,0,0,analysis.width,analysis.height)
     return cv.getImageData(0,0,analysis.width,analysis.height)
+  }
+  function setBackground(image){
+    background.width=copy.width;background.height=copy.height
+    background.getContext('2d').drawImage(image,0,0,background.width,background.height)
+    cal.background=backgroundFrame()
   }
   function fit(){
     const ratio=g.canvas.width/g.canvas.height
@@ -81,6 +87,8 @@ export function cameraUI(options,onShot,onChange){
     show('ruler',!!cal&&active&&!pick&&!replay)
     show('measurement',!!check)
     show('tools',!pick&&!replay)
+    show('backgroundTools',active&&cal?.mode==='tape'&&!pick&&!replay)
+    speedDisplay(lab.last)
     show('picker',!!pick);show('playback',!!replay)
     if(pick||replay)show('samplingHint',false)
     $('ink').classList.toggle('pick',!!pick)
@@ -121,7 +129,7 @@ export function cameraUI(options,onShot,onChange){
         title=label+' · Measuring…'
         detail='Keep the camera running for 3 seconds. No swing required.'
       }else{
-        title=result.near240?'Live analysis near 240 FPS':label+' · Below target'
+        title=result.near240?'Live analysis near 240 FPS':label+' · Below 240 FPS target'
         detail=fmt(result.received)+' FPS received · '+fmt(result.processed)+' FPS processed · '+
           fmt(result.p95,2,' ms')+' p95 · '+result.timing+'. '+
           (cal&&options.tracking?'Measured with tracking. ':'Calibrate and enable tracking to check under load. ')+
@@ -149,6 +157,7 @@ export function cameraUI(options,onShot,onChange){
     $('quality').textContent=fmt(item?.point?.score*100,0,'%')
     $('fill').style.width=(item?.point?.score||0)*100+'%'
     $('phase').textContent=status()
+    speedDisplay(item)
     rateStatus()
     updateSamplingHint(m)
     if(source==='file'&&Number.isFinite(video.duration)){
@@ -179,14 +188,56 @@ export function cameraUI(options,onShot,onChange){
     $('samplingAdvice').textContent=advice
     const brief=lab.brief
     show('shortTrack',!!brief)
-    if(brief)$('shortTrack').textContent='Only '+brief.count+' marker sample'+(brief.count===1?'':'s')+
-      ' near the ball. Try a slower pass.'
+    if(brief)$('shortTrack').textContent=briefText(brief)
   }
-  function result(event){
-    $('eventSource').textContent=sources[source]+(event.valid?' · Estimated':' · Rejected')
+  function briefText(brief){
+    return 'Only '+brief.count+' marker sample'+(brief.count===1?'':'s')+' near the ball. Try a slower pass.'
+  }
+  function speedDisplay(item){
+    const visible=!pick&&!replay&&(source!=='idle'||!!latest)
+    show('clubReadout',visible)
+    if(!visible)return
+    // A few sightings can indicate a new attempt. Never present the previous
+    // speed alongside a warning that this pass could not be measured.
+    const brief=lab.brief&&hasTiming()?lab.brief:null
+    const event=brief?null:latest?.event
+    $('clubValue').textContent=event?.valid?fmt(event.ms*speedFactor(options.unit)):'–'
+    $('clubUnit').textContent=options.unit
+    let note
+    if(brief)note=briefText(brief)
+    else if(event?.valid){
+      note=(latest.source==='demo'?'Simulated swing':'Last '+sources[latest.source].toLowerCase()+
+        (event.limited?' estimate · Limited data':' estimate'))+' · '+event.count+' points'
+    }else if(event)note=event.reason+' · '+event.count+(event.count===1?' point':' points')
+    else if(latest?.pass)note='Pass detected without frame timing. Use Open Video for speed.'
+    else if(!opts().tracking)note='Enable tracking in Settings.'
+    else if(!cal)note='Calibrate to measure club speed.'
+    else if(source==='file'&&!+$('slow').value)note='Set Video Timing to measure speed.'
+    else if(source!=='demo'&&!hasTiming())note='Waiting for frame timing. Use Open Video if unavailable.'
+    else if(item?.point?.clipped)note='Marker cut off. Keep the tape inside the tracking area.'
+    else if(item?.point)note='Tracking tape. Swing through the ball along the arrow.'
+    else if(item?.blobs.length)note=cal.mode==='tape'?'Unclear marker. Clear the area and tap Set Background.':'Unclear marker. Check the tape and tracking settings.'
+    else note='Waiting for tape. Check that the green box follows it.'
+    $('clubNote').textContent=note
+    $('clubNote').classList.toggle('warn',!!(event&&!event.valid||event?.limited||latest?.pass||brief))
+  }
+  function showResult(){
+    if(!latest){
+      $('eventSource').textContent='No Data'
+      $('eventData').innerHTML=source==='idle'?'<p>Start the camera and calibrate your mat, or try a simulated swing in the demo.</p>':
+        '<p>Club Speed needs at least two tracking points on each side of the ball.</p>'
+      return
+    }
+    if(latest.pass){
+      $('eventSource').textContent='Pass Detected'
+      $('eventData').innerHTML='<p>The marker crossed the impact zone. No frame timing was available, so no speed or shot was recorded.</p>'
+      return
+    }
+    const {event,source:origin}=latest
+    $('eventSource').textContent=sources[origin]+(event.valid?' · Estimated':' · Rejected')
     if(!event.valid){
       $('eventData').innerHTML='<p class="warn">'+event.reason+'. '+event.count+(event.count===1?' tracking point.':' tracking points.')+'</p>'
-      tone(options,210);return
+      return
     }
     const warning=event.limited?'<p class="warn">Limited tracking data. '+(event.clipped?
       'A marker was partly outside the tracking area.':'Only four tracking points were available.')+
@@ -194,21 +245,21 @@ export function cameraUI(options,onShot,onChange){
     $('eventData').innerHTML=warning+data({'Club Speed':fmt(event.ms*speedFactor(options.unit),1,' '+options.unit),
       'Club Path':signedAngle(event.path),'Face Angle':signedAngle(event.face),'Face to Path':signedAngle(event.faceToPath),
       'Tracking Confidence':event.confidence+'%','Marker Offset':lateral(event.offset*100,'cm'),'Tracking Points':event.count})+
-      '<p>'+(source==='demo'?'Simulated frames. Demo swings are not saved.':
+      '<p>'+(origin==='demo'?'Simulated frames. Demo swings are not saved.':
         'Club Speed and Club Path are 2D estimates. '+(event.face==null?'Face Angle requires two visible markers.':'Face Angle is experimental.')+
         ' Marker Offset shows how far the tape passes left or right of the virtual ball.')+'</p>'
-    tone(options,1040)
-    if(source!=='demo')onShot(event,source)
   }
   function idleScreen(){
     size(1280,800);paintDemo(g);guide(ink)
   }
-  function reset(){
+  function reset(keepResult=false){
+    if(!keepResult)latest=null
+    showResult()
     lab.reset();lastUI=0;lastDraw=-Infinity;rateCheck.reset()
     ink.clearRect(0,0,ink.canvas.width,ink.canvas.height)
     controls();readouts()
   }
-  function clear(){
+  function clear(keepResult=false){
     cancelDrag()
     background.width=0
     token++;opening=false;stopLoop?.();stopLoop=null
@@ -218,9 +269,7 @@ export function cameraUI(options,onShot,onChange){
     if(objectURL)URL.revokeObjectURL(objectURL)
     objectURL=null;pick='';replay=null;cal=null;calData=null;check=null;remembered=false;ended=false;info={};source='idle'
     stage.classList.remove('big')
-    $('eventSource').textContent='No Data'
-    $('eventData').innerHTML='<p>Start the camera and calibrate your mat, or try a simulated swing in the demo.</p>'
-    reset();idleScreen();notice('')
+    reset(keepResult);idleScreen();notice('')
   }
   function tick(stamp,directFrame){
     if(pick||replay||source==='idle')return
@@ -253,16 +302,16 @@ export function cameraUI(options,onShot,onChange){
     if(lab.buffer.length===1)controls()
     if(item.state!==previous&&item.state==='Follow-Through')tone(options,720)
     if(item.state!==previous&&item.state==='Ready')tone(options,540)
-    if(item.event)result(item.event)
-    if(item.pass){
-      $('eventSource').textContent='Pass Detected'
-      $('eventData').innerHTML='<p>The marker crossed the impact zone. No frame timing was available, so no speed or shot was recorded. Select Replay to review the pass.</p>'
-      tone(options,720)
+    if(item.event||item.pass){
+      latest={event:item.event,pass:item.pass,source}
+      showResult()
+      tone(options,item.pass?720:item.event.valid?1040:210)
+      if(item.event?.valid&&!demo)onShot(item.event,source)
     }
     if(stamp.now-lastUI>150||item.event||item.pass||!lastUI){readouts(item);lastUI=stamp.now}
   }
   function startDemo(){
-    clear();source='demo';calData=demoCal;cal=calibrate(calData);size(1280,800);controls()
+    clear();source='demo';calData=demoCal;cal=calibrate(calData);size(1280,800);controls();showResult()
     notice('Simulated swing. The club moves back to the right, then through the ball to the left. Select Replay to step through impact.')
     let n=0,id
     function step(){
@@ -320,7 +369,7 @@ export function cameraUI(options,onShot,onChange){
         ink.clearRect(0,0,ink.canvas.width,ink.canvas.height)
         video.srcObject=stream
         const track=stream.getVideoTracks()[0]
-        track.onended=()=>{clear();notice('Camera disconnected. Start the camera again.')}
+        track.onended=()=>{clear(true);notice('Camera disconnected. Start the camera again.')}
         startupTimer=setTimeout(stalled,5000)
       }
       await video.play()
@@ -329,7 +378,7 @@ export function cameraUI(options,onShot,onChange){
       // Playback was explicitly started. Keep it running when switching to Driving Range.
       video.autoplay=false
       opening=false;source=file?'file':'camera'
-      $('eventData').innerHTML='<p>After calibration, swing through the impact zone.</p>'
+      showResult()
       info=diagnostics(video)
       if(info.width&&info.height)size(info.width,info.height)
       controls()
@@ -351,8 +400,8 @@ export function cameraUI(options,onShot,onChange){
     }
   }
   $('test240').onclick=()=>begin(null,false,true)
-  $('start').onclick=()=>source==='camera'||source==='file'||opening?clear():begin()
-  $('liveStop').onclick=clear
+  $('start').onclick=()=>source==='camera'||source==='file'||opening?clear(true):begin()
+  $('liveStop').onclick=()=>clear(true)
   $('demo').onclick=()=>source==='demo'&&!ended?clear():startDemo()
   $('open').onclick=()=>$('file').click()
   $('file').onchange=e=>{
@@ -361,9 +410,9 @@ export function cameraUI(options,onShot,onChange){
   }
   $('expand').onclick=()=>{stage.classList.toggle('big');fit()}
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('big');fit()}})
-  window.addEventListener('pagehide',clear)
+  window.addEventListener('pagehide',()=>clear(true))
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden&&(source==='camera'||(opening&&video.srcObject))){clear();notice('The camera stopped when the app went into the background.')}
+    if(document.hidden&&(source==='camera'||(opening&&video.srcObject))){clear(true);notice('The camera stopped when the app went into the background.')}
   })
   video.onplay=()=>{ended=false;$('play').textContent='Pause'}
   video.onpause=()=>{$('play').textContent='Play';onChange(status())}
@@ -436,7 +485,12 @@ export function cameraUI(options,onShot,onChange){
       $('setup').showModal()
     }else renderPoints()
   }
-  const laneWidth=()=>options.zone/50+(options.pair?options.spacing/1000:0)
+  const laneWidth=()=>trackingWidth(options)
+  function updateLane(){
+    if(cal?.mode!=='tape'||calData.laneWidth===laneWidth())return
+    calData={...calData,laneWidth:laneWidth()}
+    cal={...calibrate(calData),background:cal.background}
+  }
   const currentSpec=(draft=points)=>({points:draft,format:info.width+'x'+info.height,
     ...(tapeSetup()?{mode:'tape',length:+$('refLength').value/100,laneWidth:laneWidth()}:
       {width:+$('matW').value/100,height:+$('matH').value/100})})
@@ -508,9 +562,11 @@ export function cameraUI(options,onShot,onChange){
         const sampled=sampleTape(cp.getImageData(0,0,copy.width,copy.height),p.x,p.y)
         Object.assign(options,sampled)
         options.tracking=true
+        updateLane()
         if(!save('settings',options))say('The tape settings will only last for this session.')
         reset();unfreeze()
         notice(sampled.tapeMode==='black'?'Black tape selected. Check that the green box follows the tape and stays clear of shadows.':
+          cal?.mode==='tape'?'Tape sampled. If the green box follows the floor, remove the club and tap Set Background.':
           'Tape sampled. Check that the green box follows the tape. If the floor also lights up, enable Require motion in Tracking.')
       }catch(err){$('stepInfo').textContent=err.constructor===Error?err.message:'Could not sample this frame. Try a different frame.'}
     }else{if(index<4)keepSize=false;points[index]=p;renderPoints()}
@@ -518,18 +574,28 @@ export function cameraUI(options,onShot,onChange){
   function applyCal(spec,reuse=false){
     try{
       const next=calibrate(spec)
-      if(next.mode==='tape'){
-        background.width=copy.width;background.height=copy.height
-        background.getContext('2d').drawImage(copy,0,0)
-        next.background=backgroundFrame()
-      }else background.width=0
       calData=spec;cal=next;remembered=reuse;check=null
+      if(next.mode==='tape'){
+        setBackground(copy)
+        $('backgroundHelp').textContent='Remove the tape measure and club. Keep the phone still.'
+      }else background.width=0
       if(source==='camera'&&!save('cal',spec))say('Calibration will only last for this session.')
       reset();unfreeze();notice(next.mode==='tape'?
-        'Remove the tape measure. Check Distance across the mat before swinging. Scale assumes an overhead view at the same height as the reference.':
+        'Remove the tape measure and club, then tap Set Background. Use Check Distance to verify the scale.':
         'Calibrated. Start with a slow swing through the circle in the direction of the arrow.')
       tone(options,540)
     }catch(e){renderPoints();$('stepInfo').textContent=e.constructor===Error?e.message:'Calibration failed. Check your points.'}
+  }
+  $('setBackground').onclick=()=>{
+    if(cal?.mode!=='tape'||pick||replay)return
+    if(video.readyState<2||video.seeking){
+      $('backgroundHelp').textContent='Wait for a clear frame, then tap Set Background again.'
+      return
+    }
+    setBackground(video)
+    reset()
+    $('backgroundHelp').textContent='Background updated. Repeat with an empty view if the floor lights up.'
+    notice('Background updated. Check that the green box follows only the tape on the club.')
   }
   $('commit').onclick=()=>{
     if(pick==='ruler'){
@@ -590,11 +656,8 @@ export function cameraUI(options,onShot,onChange){
     if(source==='camera'&&restart)return begin()
     if(replay||pick)unfreeze()
     if(source==='demo')return clear()
-    if(source==='idle'){controls();return}
-    if(cal?.mode==='tape'&&calData.laneWidth!==laneWidth()){
-      calData={...calData,laneWidth:laneWidth()}
-      cal=calibrate(calData)
-    }
+    if(source==='idle'){controls();showResult();return}
+    updateLane()
     size(info.width,info.height);reset()
   },fit}
 }

@@ -73,6 +73,10 @@ export class Vision {
     const roi=matOnly?this.region.mask:null
     const mask=this.mask, q=this.queue, prev=this.previous
     const black=tapeMode==='black',low=minBrightness*255/100,high=blackLimit*255/100
+    const yellow=!black&&color>=25&&color<=75
+    // Tape Measure has an isotropic pixel scale. A floor patch covering more
+    // than a 12 × 12 cm square cannot be a single tape marker.
+    const maxArea=lane?Math.min(size*.065,size*.12**2/cal.frameArea):size*.065
     // Black tape on dark grass changes fewer RGB levels than a bright marker.
     const motionThreshold=black?28:65
     for(let i=0,j=0;i<size;i++,j+=4){
@@ -83,7 +87,14 @@ export class Vision {
         if(Math.abs(dr)+Math.abs(dg)+Math.abs(db)<55)continue
         // A passing shaft can darken yellow wood without adding any yellow.
         // A bright marker should brighten red/green or add yellow relative to blue.
-        if(!black&&color>=25&&color<=75&&Math.max(dr,dg)<5&&dr+dg-2*db<20)continue
+        if(yellow){
+          if(Math.max(dr,dg)<5&&dr+dg-2*db<20)continue
+          // A change in exposure can brighten a whole pine board. On warm
+          // wood require extra yellow relative to brightness, not just RGB
+          // distance. Keep the wide hue range for motion blur over dark turf.
+          const r0=reference[j],g0=reference[j+1],b0=reference[j+2]
+          if(r0>g0&&g0>b0&&r0>50&&(2*g-r-b)*r0<=(2*g0-r0-b0+.08*r0)*hi)continue
+        }
       }
       if(black){
         if(hi>high||!neutral(hi,hi-Math.min(r,g,b)))continue
@@ -115,12 +126,15 @@ export class Vision {
         if(y>0) add(p-w)
         if(y<h-1) add(p+w)
       }
-      if(n<minArea||n>size*.065||(motion&&moved/n<.1)) continue
-      const fill=n/((x1-x0+1)*(y1-y0+1))
+      if(n<minArea||n>maxArea||(motion&&moved/n<.1)) continue
+      const bw=x1-x0+1,bh=y1-y0+1
+      // Narrow slivers along a floorboard can survive a small camera shift.
+      if(lane&&Math.max(bw,bh)>10*Math.min(bw,bh))continue
+      const fill=n/(bw*bh)
       if(fill<.15) continue
       const score=Math.min(1,n/(minArea*3))*.45+fill*.55
       blobs.push({x:(sx/n+.5)/w,y:(sy/n+.5)/h,area:n,score,clipped,
-        box:[x0/w,y0/h,(x1-x0+1)/w,(y1-y0+1)/h]})
+        box:[x0/w,y0/h,bw/w,bh/h]})
     }
     return blobs.sort((a,b)=>b.score*b.area-a.score*a.area).slice(0,24)
   }

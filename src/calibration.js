@@ -61,6 +61,14 @@ export function homography(from,to) {
   return ({x,y})=>({x:(a*x+b*y+c)/(g*x+h*y+1),y:(d*x+e*y+f)/(g*x+h*y+1)})
 }
 
+// A narrow hue sample can tolerate a margin for the marker edges. A wide
+// blur preset or black-tape mask would admit extra floor and shadow pixels.
+// The impact radius still applies to the center in Swing and analyse.
+export function trackingWidth({zone,pair,spacing,tapeMode,tolerance}){
+  const margin=tapeMode==='color'&&tolerance<=20 ? .03 : 0
+  return 2*(zone/100+margin)+(pair?spacing/1000:0)
+}
+
 // A single known segment sets scale, not perspective. Resolve lengths in
 // source pixels so rotating a phone does not distort the ground-plane axes.
 function tapeCalibration({points,length,format,laneWidth=.15}){
@@ -92,7 +100,8 @@ function tapeCalibration({points,length,format,laneWidth=.15}){
   if(!(laneWidth>=.04&&laneWidth<=1))throw Error('Check the impact radius and marker spacing.')
   const side=laneWidth/2
   const corners=[[left,-side],[right,-side],[right,side],[left,side]].map(([x,y])=>image({x,y}))
-  return {mode:'tape',world,image,points:[...corners,ball,aim],width:right-left,height:laneWidth}
+  return {mode:'tape',world,image,points:[...corners,ball,aim],width:right-left,height:laneWidth,
+    frameArea:w*h*mpp*mpp}
 }
 
 export function calibrate(spec) {

@@ -1,4 +1,14 @@
-# Testprotokol · 0.1.4
+# Testprotokol · 0.1.5
+
+## Skærmoptagelse fra iPhone med Tape Measure
+
+I den 87 sekunder lange optagelse viser **Live frame check** ca. 30 modtagne og behandlede billeder/s ved 720 × 1280 med captureTime. Omkring 53,4 og 71,4 s sidder den grønne ramme på gulvet under bolden, mens tapen får en orange ramme ved bolden. Den valgte markør kan derfor blive stående på gulvet gennem passagen.
+
+Kør `node tests/screen-recording.cjs` med den lokale MP4, Playwright og Chrome. Testen beskærer den synlige kameravisning, genskaber skala og pil ud fra 30 cm kort græs, tager en farveprøve ved 71,4 s og bruger det tomme felt ved 79,55 s som baggrund. Ved den langsomme passage omkring 80,9 s gav både den valgte baggrund og en 25 % mørkere reference ni hele positioner, én fremadrettet passage og fem punkter i tilpasningen. Optagelsen indeholder den gamle grafik, kompression og skærmens billedtider. Det er en test af sporingen. En fysisk hastighed kan ikke valideres fra disse data.
+
+En ekstra følsomhedstest bruger en varmere farveprøve på 42°, lavere tærskler for mætning og lys samt en 26 % mørkere baggrund. Det er et konstrueret scenarie. Med det gamle farvefilter blev der ingen passage i dette scenarie. I 0.1.5 gav en 3 cm margin i hver side sammen med det nye filter ni hele positioner og fem punkter i tilpasningen. Med det brede græspreset fjernede samme margin et kritisk punkt i den hurtigste MOV. Derfor anvendes den kun til smalle farvefiltre.
+
+På telefonen skal den grønne ramme følge tapen, også når lysstyrken ændrer sig. Kontrollér med tomt felt og fem langsomme passager. Tæl manglende passager, ekstra slag og afvisninger hver for sig. Sammenlign **Club Speed** med **Last Swing** og kontrollér, at **Stop Camera** bevarer resultatet, og at en ny start nulstiller feltet. Eksportér testdata straks efter en fejl.
 
 ## Skærmoptagelse fra iPhone i 0.1.2
 
@@ -32,7 +42,7 @@ Det isolerer betydningen af færre billeder i netop disse to passager. Det efter
 
 `node tests/recordings.cjs --reference` bruger den kendte 30 cm overkant som reference i Tape Measure. På de samme film gav det 32,5 og 59,7 km/h. Det andet spor er stadig usikkert med kun fire punkter. Optagelserne indeholder intet fysisk målebånd, så sammenligningen siger intet om højdefejl ved placering på gulvet.
 
-`node tests/recordings.cjs --extended` forlænger overkanten matematisk til 80 cm ved samme antagne pixelskala. Dermed kan vi undersøge trægulvet på begge sider af måtten. Det er en følsomhedstest. Før filtrering af mørke skygger steg anden hastighed til 73,1 km/h, fordi en skygge blev koblet til sporet. Med filteret gav de to videoer 32,6 og 61,3 km/h baseret på 8 og 4 punkter. Den sidste er fortsat markeret usikker. Ved brug af hvert fjerde billede (60 FPS) fandt detektoren den første passage i 3 af 4 faser og den anden i 0 af 4. Afprøv med et rigtigt målebånd, fast kamera og mindst én uafhængig kontrolafstand.
+`node tests/recordings.cjs --extended` forlænger overkanten matematisk til 80 cm ved samme antagne pixelskala. Dermed kan vi undersøge trægulvet på begge sider af måtten. Det er en følsomhedstest. Før filtrering af mørke skygger steg anden hastighed til 73,1 km/h, fordi en skygge blev koblet til sporet. Med filteret gav de to videoer 32,6 og 61,3 km/h baseret på 8 og 4 punkter. Den sidste er fortsat markeret usikker. Ved brug af hvert fjerde billede (60 FPS) fandt 0.1.5 den første passage i 2 af 4 faser og den anden i 0 af 4. Den foregående version fandt den første i 3 af 4 faser. Ved hvert ottende billede (30 FPS) gav begge klip 0 af 8. Afprøv med et rigtigt målebånd, fast kamera og mindst én uafhængig kontrolafstand.
 
 `node tests/picker.cjs` kontrollerer berøringer, afbrydelse, flytning af alle seks punkter, forstørrelse og afstandskontrol. Et syntetisk stående feed afprøver ombyttede mål samt Tape Measure med 80 cm og en uafhængig kontrol på 30 cm. En passage kan ses i Replay uden tidsdata eller gemt slag. `node tests/live-preview.cjs` dækker også de alternative billedtider i Chrome, en afvist 240 FPS-anmodning og en kilde, der leverer 30 FPS trods minimumskravet. Afprøv WebKit på iPhone separat.
 

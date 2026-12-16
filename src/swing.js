@@ -33,7 +33,8 @@ export class Swing {
   finish(t,zone){
     const event=analyse(this.points,this.impact,zone)
     this.state=event.valid?'Swing Detected':'Rejected'
-    this.until=t+1050;this.impact=null;this.points=[]
+    // A false crossing between floor patches must not block the next real pass.
+    this.until=t+(event.valid?1050:120);this.impact=null;this.points=[]
     return event
   }
   update(p,t,zone=.075){

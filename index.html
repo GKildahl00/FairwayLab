@@ -46,11 +46,19 @@
           <div class="hud"><span class="pill" id="source">Preview</span><span id="format"></span></div>
           <div class="bottom"><button id="demo"><i data-icon="play"></i>Try Demo</button><span id="phase" hidden></span><button id="expand" class="circle" aria-label="Toggle full screen"><i data-icon="expand"></i></button></div>
         </div>
+        <div id="clubReadout" hidden>
+          <div><span>Club Speed</span><strong id="clubValue">–</strong> <small id="clubUnit">km/h</small></div>
+          <div id="clubNote"></div>
+        </div>
         <div class="tools" id="tools">
           <button id="calibrate"><i data-icon="focus"></i>Calibrate</button>
           <button id="sample"><i data-icon="pipette"></i>Sample Tape</button>
           <button id="replay"><i data-icon="replay"></i>Replay</button>
           <button id="snapshot"><i data-icon="photo"></i>Save Frame</button>
+        </div>
+        <div id="backgroundTools" hidden>
+          <small id="backgroundHelp">Remove the tape measure and club. Keep the phone still.</small>
+          <button id="setBackground">Set Background</button>
         </div>
         <div id="picker" hidden>
           <strong id="step"></strong><p id="stepInfo"></p>
@@ -168,7 +176,7 @@
   </div>
   <div class="columns"><div class="stack" id="rows"></div><aside class="card pad" id="statistics"></aside></div>
 </section>
-<footer>FairwayLab <span>0.1.4</span> <b>·</b> Processed on your device</footer>
+<footer>FairwayLab <span>0.1.5</span> <b>·</b> Processed on your device</footer>
 </main>
 <dialog id="config">
   <form method="dialog" id="configForm">

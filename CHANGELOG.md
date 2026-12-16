@@ -1,5 +1,12 @@
 # Ændringer
 
+## 0.1.5 · Synlig Club Speed og gul tape over trægulv
+
+- Camera Lab viser den fysiske fart under billedet og i fuld skærm. Et resultat viser kilde, antal punkter og eventuel usikkerhed. Ved manglende data vises en streg og en forklaring. Seneste resultat kan læses efter stop.
+- **Set Background** opdaterer baggrunden efter fjernelse af målebåndet. Farvefilteret i **Tape Measure** tager højde for ændret lys på træ og frasorterer store flader og tynde striber.
+- Et afvist forsøg spærrer kortere for næste sving. Kravene til godkendt hastighed er uændrede.
+- Nye test dækker en beskåret skærmoptagelse fra iPhone, lysændringer og hastighedsfeltet i mobilvisning.
+
 ## 0.1.4 · Test af 240 FPS
 
 - Tape Measure bruger to kendte mærker og to punkter til bold og mål. Baggrunden fra kalibreringen hjælper med at udelukke gulvet. Billedet gemmes kun i hukommelsen.

@@ -1,14 +1,20 @@
-# FairwayLab · 0.1.4
+# FairwayLab · 0.1.5
 
 FairwayLab er en lokal PWA med engelsk brugerflade og metriske standardenheder til forsøg med et fysisk golfjern og en virtuel golfbag. Første beslutning er, hvor mange brugbare billeder af tapen din telefon leverer omkring en virtuel bold. Det kan kun en test med din opstilling afgøre.
 
-**Status 16. december 2026** · To kameravideoer og skærmoptagelsen fra 0.1.2 er gennemgået. De nye tidskilder kræver stadig test på iPhone. Der er ingen ekstern reference for farten. Nye lokale ændringer skal pushes til GitHub, før de kan vises på Pages.
+**Status 16. december 2026** · Den seneste skærmoptagelse viser fungerende captureTime ved ca. 30 FPS og en grøn ramme på trægulvet. Den nye sporing er testet på et udsnit af optagelsen. En ny afprøvning på telefonen og en uafhængig fartreference mangler. Nye lokale ændringer skal pushes til GitHub, før de kan vises på Pages.
+
+## Hvor ser jeg farten?
+
+**Club Speed** står lige under billedet i **Camera Lab** og følger med i fuld skærm. Tallet er den estimerede fart for markøren på det fysiske jern i måttens plan. Et godkendt resultat viser kilde og antal punkter og kan stadig læses efter **Stop Camera**. En ny kilde nulstiller feltet. **Try Demo** viser en simuleret fart.
+
+En streg betyder, at der mangler en brugbar måling. Læs beskeden ved siden af. Der kræves tidsstempler og mindst to sporingspunkter på hver side af bolden. **Live frame check** viser billedfrekvens. Rådet om en langsom passage under **Live analysis** er vejledende og bygger på billedintervaller og sporingsfeltets længde.
 
 ## Kan webappen analysere 240 billeder i sekundet?
 
 1. Åbn **Camera Lab** med kameraet slukket. Tryk på **Test 240 FPS** under billedet. Testen beder om bagkameraet med mindst 235 FPS og 240 som ønsket frekvens. Den ændrer ingen gemte indstillinger. Et sving er unødvendigt.
 2. Ved **240 FPS request declined** kunne browseren ikke åbne denne kombination. Prøv **Start Camera** for at se en tilgængelig hastighed eller **Open Video** med en original højhastighedsfil. En afvisning siger intet sikkert om alle telefonens kameramoduler.
-3. Hvis kameraet starter, skal du vente på en hel måling på tre sekunder. **Below target** betyder, at den analyserede strøm ikke nåede målet. **Timing unavailable** betyder, at en måling mangler. **Live analysis near 240 FPS** kræver mindst 235 billeder/s både efter billedtid og efter forløbet tid samt højst 5 ms ved 95-percentilen af intervallerne. Forskellige tidsstempler beviser hverken unik eksponering eller et skarpt billede.
+3. Hvis kameraet starter, skal du vente på en hel måling på tre sekunder. **Below 240 FPS target** betyder, at den analyserede strøm ikke nåede målet. **Timing unavailable** betyder, at en måling mangler. **Live analysis near 240 FPS** kræver mindst 235 billeder/s både efter billedtid og efter forløbet tid samt højst 5 ms ved 95-percentilen af intervallerne. Forskellige tidsstempler beviser hverken unik eksponering eller et skarpt billede.
 4. Lad kameraet køre. Aktivér sporing, kalibrer, og vent på en ny måling med **Measured with tracking**. Sammenlign gerne Safari og hjemmeskærmen. **Export Test Data** gemmer det seneste komplette målevindue sammen med sporene uden billeder.
 
 Ved 35 m/s flytter jernet sig ca. 14,6 cm pr. billede ved 240 FPS. Den flade del på 30 cm giver for få billeder til fire målepunkter ved denne fart. Se [testen med flere sporingslængder](TESTING.md).
@@ -17,8 +23,8 @@ Ved 35 m/s flytter jernet sig ca. 14,6 cm pr. billede ved 240 FPS. Den flade del
 
 1. Fastgør telefonen med kameraet vinkelret på underlaget. Læg et målebånd ved siden af måtten, helst i samme højde som det korte græs. Vis fx 10 og 90 cm. Hold jernet ude af billedet.
 2. Tryk **Calibrate → Tape Measure**. Angiv forskellen mellem mærkerne, her **80 cm**. Vælg **Mark 4 Points**. Markér de to mærker, den virtuelle bold og et punkt frem mod målet. Hold og træk for 4× forstørrelse.
-3. Kontrollér pilen fra 3 til 4. Det stiplede felt er centreret på bolden og kan række ud over måtten. Efter **Save** fjerner du målebåndet uden at flytte kameraet.
-4. Brug **Check Distance** på de kendte 30 cm kort græs inklusive den sorte stribe. Afvigelser over ca. 1,5 cm bør føre til ny kalibrering. Kontrollér at den grønne ramme følger tapen på begge sider af måtten ved langsom bevægelse.
+3. Kontrollér pilen fra 3 til 4. Det stiplede felt er centreret på bolden og kan række ud over måtten. Efter **Save** fjerner du målebåndet og jernet uden at flytte kameraet. Tryk **Set Background** under værktøjerne, når lysstyrken er stabil.
+4. Brug **Check Distance** på de kendte 30 cm kort græs inklusive den sorte stribe. Afvigelser over ca. 1,5 cm bør føre til ny kalibrering. Tag en farveprøve med **Sample Tape** på midten af den gule tape over græsset. Kontrollér, at den grønne ramme følger tapen på begge sider af måtten ved langsom bevægelse.
 
 Metoden bruger én målestok i hele billedet. Ved skrå optagelse er **Mat Corners** med fire kendte hjørner bedre egnet. Se [kalibreringsguiden](CALIBRATION.md).
 
@@ -77,7 +83,7 @@ Vælg **Start Camera** og bevæg en hånd foran kameraet. Du skal se bevægelsen
 
 **Pass Detection Only** efter kalibrering betyder, at brugbare tidsstempler mangler. **Pass Detected** betyder, at markøren passerede zonen mod målet. Du kan se passagen i **Replay**. Fart, boldflugt og slagbog kræver en godkendt tidsmåling. Hvis afspilningen går helt i stå, prøver **Start Camera** én gang at genstarte med lavere opløsning og et ønske om 30 FPS. Kontrollér kalibreringen efter en genstart. **Test 240 FPS** stopper i stedet med en besked.
 
-Hvis kameraet stadig fryser fra hjemmeskærmen, så luk appen helt og afprøv samme URL direkte i Safari. Kontrollér versionsnummeret nederst på siden. Hvis du ser en ældre version efter udgivelse, så åbn appen med internetforbindelse, luk alle åbne FairwayLab-vinduer og start igen. Den nye version viser 0.1.4.
+Hvis kameraet stadig fryser fra hjemmeskærmen, så luk appen helt og afprøv samme URL direkte i Safari. Kontrollér versionsnummeret nederst på siden. Hvis du ser en ældre version efter udgivelse, så åbn appen med internetforbindelse, luk alle åbne FairwayLab-vinduer og start igen. Den nye version viser 0.1.5.
 
 ## Sådan læses slagdata
 
